@@ -1,0 +1,17 @@
+# Raw Quiver Quantitative exports are licensed data -- never commit them.
+data/raw/*
+!data/raw/.gitkeep
+data/interim/*
+!data/interim/.gitkeep
+data/prices/
+
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+.ipynb_checkpoints/
+
+# Row-level extracts of Quiver data are regenerated locally, not published.
+outputs/tables/congress_recent_30d.csv
+outputs/results_prices.json
