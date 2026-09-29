@@ -37,7 +37,7 @@ capitol-alpha screen --view overweight --top 50
 capitol-alpha dossier PLTR                    # everything the data says about one stock
 capitol-alpha recent --days 14                # latest congressional disclosures (discretionary only)
 capitol-alpha backtest --start 2015-01-01     # price-based event studies & portfolios (needs internet / yfinance)
-pytest -q                                     # 26 tests incl. known-answer backtest tests
+pytest -q                                     # 31 tests incl. known-answer backtest tests
 ```
 
 Without installing, `PYTHONPATH=src python -m capitol_alpha research` works too.

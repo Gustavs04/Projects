@@ -329,7 +329,7 @@ Do not read it as "Congress knows something about AMZN".
 | Check | Result |
 |---|---|
 | `excess_return` definition | identical within (ticker, trade date) for all 15,882 multi-row pairs; SPY ≈ 0 → SPY-relative, trade date to export date |
-| Unit tests (26) | parsing, flags, deduplication, point-in-time features, probes, NW / FM / IC maths, deflated Sharpe, lobbying quarters/amendments/de-dup, contract classes, WSB lag, composite, patents. **Known-answer backtest tests** on synthetic prices: BHAR = 1.01^h − 1, entry after disclosure (incl. weekends), turnover = 2, costs = 2 × 10 bp, long-short spread = 2%/day |
+| Unit tests (31, incl. evidence-vs-output consistency) | parsing, flags, deduplication, point-in-time features, probes, NW / FM / IC maths, deflated Sharpe, lobbying quarters/amendments/de-dup, contract classes, WSB lag, composite, patents. **Known-answer backtest tests** on synthetic prices: BHAR = 1.01^h − 1, entry after disclosure (incl. weekends), turnover = 2, costs = 2 × 10 bp, long-short spread = 2%/day |
 | End-to-end price pipeline | run on synthetic random-walk prices: finishes in 10 s; zero-skill data gives insignificant BHARs; long-short losses equal to the cost drag (6.9% p.a. at 21-day holds). Synthetic outputs deleted |
 | Look-ahead audit | public date, cluster windows, WSB lag, lobbying filed-before, purge gap — see METHODOLOGY §A |
 | Figure review | every chart re-rendered and inspected. Fixed: horizon order, legend collisions, gridlines over bars, zero-inflated z-scores (switched to rank-normal), company-name suffixes |
