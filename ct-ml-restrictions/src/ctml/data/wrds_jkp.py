@@ -100,8 +100,9 @@ def load(which: str = "dev", out: Path = WRDS_DIR):
 
 
 def sign_table(X, y, tm, chars, valid_start: str, ch: int = 200_000) -> pd.DataFrame:
-    """Three sign sources: published (jkp), estimated on data before `valid_start`
-    (insample: sign of the univariate slope), and the publication year."""
+    """Sign sources: published (jkp), estimated on data before `valid_start`
+    (insample: sign of the univariate slope), the publication year, the original
+    paper's use of controls and the significance flag (see `sign_vector`)."""
     meta = factor_meta().loc[chars]
     k = int(np.searchsorted(tm, np.datetime64(pd.Timestamp(valid_start))))
     p = len(chars)
@@ -115,7 +116,8 @@ def sign_table(X, y, tm, chars, valid_start: str, ch: int = 200_000) -> pd.DataF
     ins = np.where(cnt >= 5000, np.sign(num), 0).astype(int)
     return pd.DataFrame({"jkp": meta["direction"].astype(int).to_numpy(), "insample": ins,
                          "pub_year": meta["pub_year"].to_numpy(), "theme": meta["theme"].to_numpy(),
-                         "controls": meta["controls"].to_numpy()}, index=chars)
+                         "controls": meta["controls"].to_numpy(),
+                         "significance": meta["significance"].to_numpy()}, index=chars)
 
 
 def sign_vector(S: pd.DataFrame, source: str, anchor) -> np.ndarray:
@@ -125,6 +127,11 @@ def sign_vector(S: pd.DataFrame, source: str, anchor) -> np.ndarray:
         v = S["insample"]
     elif source == "pubdate":
         v = S["jkp"].where(S["pub_year"].fillna(2021) < pd.Timestamp(anchor).year, 0)
+    elif source == "reliable":
+        # restrict only where theory looks reliable: the original result was
+        # significant (JKP `significance` = 1) and pre-sample data agree with it
+        ok = (S["significance"].fillna(0) == 1) & (S["jkp"] == S["insample"])
+        v = S["jkp"].where(ok, 0)
     else:
         raise ValueError(source)
     return v.fillna(0).astype(int).to_numpy()

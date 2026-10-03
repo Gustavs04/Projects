@@ -63,3 +63,12 @@ def test_ladder_end_to_end_small():
     for r in ("R5 mono", "R4 additive+mono", "X5 xgb-mono"):
         a = audit_monotone(info["models"][r], X[te][:20], sim.s)
         assert np.nanmax(a["worst"]) < 1e-10, r
+
+
+def test_sign_sources():
+    from ctml.data.wrds_jkp import sign_vector
+    S = pd.DataFrame({"jkp": [1, -1, 1, -1], "insample": [1, 1, 1, -1], "pub_year": [1980, 2005, np.nan, 1995],
+                      "significance": [1, 1, 0, 1], "controls": [2, 0, 2, np.nan]}, index=list("abcd"))
+    assert list(sign_vector(S, "jkp", "1990-01-31")) == [1, -1, 1, -1]
+    assert list(sign_vector(S, "pubdate", "1990-01-31")) == [1, 0, 0, 0]      # undated -> 2021
+    assert list(sign_vector(S, "reliable", "1990-01-31")) == [1, 0, 0, -1]    # significant and data agree

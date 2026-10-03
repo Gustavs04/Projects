@@ -56,7 +56,13 @@ Evidence (all reproducible here except experiment 6):
   sweep — restrictions win when data are scarce/noisy and lose when data are
   plentiful and the partial sign is wrong.
 * **Experiment 3** (Monte Carlo, JKP-calibrated correlations, 6 DGPs covering every
-  combination of right/wrong partial and marginal signs).
+  combination of right/wrong partial and marginal signs, 5 replications): partial
+  monotonicity shows the bias–variance crossover (+0.17 R² vs the truth with 24
+  months, −0.10 with 384 months when interactions reverse signs); the
+  theme-directional restriction is the most robust; a 50/50 blend is the best
+  insurance; marginal projections change nothing when the published sorts are right
+  and cost 0.1–0.9 when they are wrong — exactly where the restriction test is
+  negative.
 * **Experiment 4** (153 JKP factors, 1975–2024): for capped value-weighted factors
   CT replicates on factor premia — per-factor CT regressions go from R²_OS +0.08%
   (raw) to +0.42% with CT1+CT2 — and CT2 improves every multivariate model (e.g.
@@ -68,6 +74,8 @@ Evidence (all reproducible here except experiment 6):
 * **Experiment 5** (portfolio): non-negativity on weights vs on forecasts.
 * **Experiment 6** (stock level, WRDS): code and notebook ready; to be run with WRDS
   access.
+* **Experiment 7** (equity premium, Goyal–Welch predictors — the thesis setting with
+  many predictors): ready; needs the Goyal–Welch file.
 
 ## Layout
 
@@ -79,8 +87,11 @@ src/ctml/            package
   evaluation.py      R2_OS, Clark–West, DM, Sharpe tests, CT and fundamental-law mappings
   data/              public JKP (S3), WRDS pull/prep, synthetic panels; resources/jkp_factor_meta.csv
   plotting.py        figure style, tree renderer (no graphviz)
-scripts/             00 download · 01 tree mechanics · 02 theory figures · 03 Monte Carlo (+03b figures)
-                     04 CT on JKP factors · 05 factor portfolio non-negativity · 06 WRDS stock ladder
+scripts/             00 download · 01 tree mechanics (+01b missing-value audit) · 02 theory figures
+                     03 Monte Carlo (+03b figures) · 04 CT on JKP factors (--weighting ew for robustness)
+                     05 factor portfolio non-negativity · 06 WRDS stock ladder
+                     07 thesis setting: CT on the equity premium with the Goyal–Welch predictors
+                        (needs PredictorData20xx.xlsx in data/raw/; tested with --synthetic)
 outputs/figures      all figures used in the paper
 outputs/tables       all tables (csv)
 tests/               unit tests (projection inequality, feasibility, QP cross-check, Dykstra, theme coordinates)

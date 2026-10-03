@@ -22,7 +22,12 @@ the theme-directional model (T), XGBoost counterparts (X5, X6), the three
 projections of R6 (P-cov, P-spr, P-mono), the R5/R6 blend, and the restriction test
 of Corollary 2 computed month by month; plus an exact monotonicity audit of every
 constrained model and an early-stopped "es" mode that provides the statistical
-regularisation benchmark. It was verified end to end on a synthetic panel with the
+regularisation benchmark. Two further options target "where is the theory
+reliable?": a hybrid rung (R5c) that imposes partial signs only on characteristics
+whose original evidence controlled for other characteristics (the JKP `controls`
+flag; our reading of that undocumented column is an assumption to verify), and a
+"reliable" sign source that restricts only characteristics whose original result
+was significant and whose pre-1990 sort agrees with the paper. It was verified end to end on a synthetic panel with the
 exact WRDS schema; the real run needs WRDS access.
 
 ## 8.2 What the earlier run found, read through this paper
@@ -63,7 +68,7 @@ Each pattern has a counterpart in our results.
   hedges in the truth, the least-squares join prefers to drop characteristics
   rather than add them with the wrong partial sign.
 * **Non-negative tangency weights cost 0.18 in Sharpe ratio.** Theory signs the
-  premia, not the weights (Section 3, theory §9); Section 7.4 separates the two.
+  premia, not the weights (Section 3, theory §9); Section 7.5 separates the two.
 
 ## 8.3 Predictions for the extended run
 
@@ -94,10 +99,13 @@ Our results imply testable predictions for the stock-level run:
   (published, significant factors), on longer-horizon premia, or softly (below).
 * **Hard versus soft restrictions.** Projections and truncations are hard.
   Pettenuzzo et al. (2014) impose restrictions on the posterior, Hillebrand, Lee and
-  Medeiros smooth them by bagging, and Kozak, Nagel and Santosh (2020) use priors. A
-  penalised version of the cross-sectional projection
+  Medeiros smooth them by bagging, and Kozak, Nagel and Santosh (2020) use priors. The
+  simplest soft version is a partial projection $(1-\alpha)f+\alpha P_Cf$, which
+  inherits Proposition 1's guarantee for every $\alpha\in[0,1]$ (`docs/THEORY.md`,
+  Remark) and can be tuned on validation; a penalised projection
   ($\min_g\lVert g-f\rVert^2+\eta\sum_j\max(0,-\langle g,a_j\rangle)^2$) interpolates
-  between R6 ($\eta=0$) and P-cov ($\eta\to\infty$) and could be tuned on validation.
+  similarly between R6 ($\eta=0$) and P-cov ($\eta\to\infty$). The Monte Carlo's
+  50/50 blend shows how much softening can buy.
 * **Norms and metrics.** Projections are in the equal-weighted cross-sectional norm,
   and the guarantees concern squared error and correlation with the truth. Decile
   sorts are rank-based and value-weighted portfolios use another norm; a weighted
@@ -106,6 +114,10 @@ Our results imply testable predictions for the stock-level run:
   (131 of 142 dated characteristics were published after 1990) and JKP themes are
   formed on the full sample. We report publication-timed restrictions and
   post-publication samples; real-time theme assignment remains to be done.
+* **The equity-premium setting itself.** The Goyal–Welch predictor file was not
+  reachable; `scripts/07_timeseries_ct_welch_goyal.py` runs CT, the kitchen sink,
+  partial-sign least squares and the tree models with and without CT2 on the
+  equity premium once the file is supplied.
 * **Weak time-series predictors for factors.** Valuation spreads (Haddad, Kozak and
   Santosh, 2020) need stock-level data and would strengthen Section 7.
 * **Stylised simulation.** 24 characteristics, 1,000 stocks, stationary premia and
@@ -126,17 +138,24 @@ distance moved), why they raise Sharpe ratios (they cannot lower the correlation
 with the truth), and how to test them (the realised return of the theory portfolios
 the model bets against). Second, the theory sign is a statement about sorts, not
 about ceteris-paribus effects. Monotone constraints in boosted trees impose the
-latter; they are nearly free in additive models but biased when correlated
-characteristics are used as hedges, and with many interacting characteristics they
+latter; they are strong regularisers in small or noisy samples, nearly free in
+additive models, but biased when correlated characteristics are used as hedges or
+when interactions reverse a sign, and with many interacting characteristics they
 remove little variance — which is why the earlier ladder lost Sharpe ratio when it
 imposed them with interactions. Building per-predictor sign-restricted paths and
 joining them later does not escape this: with trees the architecture spans exactly
 the monotone class. Restricting what theory actually claims — the marginal sorts,
 or the direction of a whole theme — keeps the interactions that make machine
-learning valuable. On the JKP factor premia CT's restrictions replicate, and
-non-negativity of the forecast premium improves every multivariate model once the
-signs were knowable. The stock-level run will show whether the same holds where
-the stakes are highest.
+learning valuable, but they are insurance with a deductible rather than a free
+lunch: when the published sorts are right the free model rarely violates them, and
+when they are wrong the restriction is costly — which the restriction test reveals
+from realised returns alone. On the JKP factor premia CT's restrictions replicate
+for capped value-weighted factors, non-negativity of the forecast premium improves
+every unrestricted multivariate model, and restrictions behave as substitutes:
+stacking one on an already-restricted model can lower accuracy. In portfolios the
+metric matters — non-negativity belongs on implied premia in the $\Sigma^{-1}$
+metric, not on weights. The stock-level run will show which of these regularities
+carry over where the stakes are highest.
 
 # Appendix A. Proofs
 

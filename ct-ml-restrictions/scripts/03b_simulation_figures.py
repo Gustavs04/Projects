@@ -34,8 +34,8 @@ dS["dcorr"] = D.groupby(["dgp", "snr", "ttr", "model"])["dcorr"].mean()
 dS.to_csv(TAB / "sim_delta_vs_R6.csv")
 
 for snr in sorted(D.snr.unique()):
-    fig, axs = P.plt.subplots(1, len(DGP_ORDER), figsize=(2.6 * len(DGP_ORDER) + 1, 3.6), sharey=True)
-    for ax, dgp in zip(np.atleast_1d(axs), DGP_ORDER):
+    fig, axs = P.plt.subplots(2, 3, figsize=(11, 7.2), sharey=True, gridspec_kw=dict(hspace=0.55))
+    for ax, dgp in zip(np.atleast_1d(axs).ravel(), DGP_ORDER):
         for k, m in enumerate(KEY):
             try:
                 g = S.loc[(dgp, snr)].xs(m, level="model")
@@ -45,42 +45,49 @@ for snr in sorted(D.snr.unique()):
                         color=P.SERIES[k % 8], label=m, capsize=2)
         ax.set_xscale("log")
         ax.set_xticks([24, 96, 384], ["24", "96", "384"])
+        ax.xaxis.set_minor_formatter(P.matplotlib.ticker.NullFormatter())
+        ax.xaxis.set_minor_locator(P.matplotlib.ticker.NullLocator())
         ax.set_title(LABEL[dgp], loc="left", fontsize=8.5)
-        ax.set_xlabel("training months (×1,000 stocks)")
-    np.atleast_1d(axs)[0].set_ylabel("R² against the true conditional mean")
-    np.atleast_1d(axs)[-1].legend(loc="lower right", fontsize=7)
+        ax.set_xlabel("training months")
+    for a in axs[:, 0]:
+        a.set_ylabel("R² against the truth")
+    axs[0, -1].legend(loc="upper left", bbox_to_anchor=(1.02, 1.0), fontsize=7.5)
     fig.suptitle(f"Monte Carlo, signal R² = {snr:.1%} per stock-month (mean ± 95% CI over replications)",
-                 x=0.01, ha="left", fontsize=10)
+                 x=0.01, y=1.04, ha="left", fontsize=10)
     P.save(fig, FIG / f"03_sim_r2_truth_snr{snr}.png")
 
-# heatmaps of paired differences to R6 (R2 against the truth, and correlation with it)
+# heatmaps of paired differences to R6 (R2 against the truth, and correlation with it),
+# one row of panels per signal level so the cell labels stay readable in print
 models = [m for m in ["R1 ridge", "R1s sign-LS", "R2 CT-comb", "R3 additive", "R4 additive+mono", "R5 mono",
                       "R7c iso+NNLS", "T theme-dir", "X6 xgb-free", "X5 xgb-mono", "P-cov(R6)", "P-spr(R6)",
                       "P-mono(R6)", "B blend"] if m in D.model.unique()]
-cols = [(d, s, t) for s in sorted(D.snr.unique()) for d in DGP_ORDER for t in sorted(D.ttr.unique())]
+TT_ = sorted(D.ttr.unique())
 for metric, lab in (("dR2", "R² against the truth"), ("dcorr", "correlation with the truth")):
-    H = np.array([[dS[metric].get((d, s, t, m), np.nan) for (d, s, t) in cols] for m in models])
-    fig, ax = P.plt.subplots(figsize=(1.2 + 0.34 * len(cols), 0.4 * len(models) + 2.0))
+    snrs = sorted(D.snr.unique())
+    fig, axs = P.plt.subplots(len(snrs), 1, figsize=(11, 0.36 * len(models) * len(snrs) + 2.2))
     v = 0.4 if metric == "dR2" else 0.3
-    im = ax.imshow(np.clip(H, -v, v), cmap=P.DIVERGING.reversed(), vmin=-v, vmax=v, aspect="auto")
-    ax.set_yticks(range(len(models)), models)
-    ax.set_xticks(range(len(cols)), [f"{t}" for (d, s, t) in cols], fontsize=6.5)
-    nT = len(sorted(D.ttr.unique()))
-    for j, (d, s, t) in enumerate(cols):
-        if t == sorted(D.ttr.unique())[0]:
-            ax.text(j + (nT - 1) / 2, -0.9, f"{d}\n{s:.1%}", fontsize=6.5, ha="center", va="bottom", color=P.INK2)
-        if j > 0 and t == sorted(D.ttr.unique())[0]:
-            ax.axvline(j - 0.5, color="white", lw=2)
-    for i in range(len(models)):
-        for j in range(len(cols)):
-            if not np.isnan(H[i, j]):
-                ax.text(j, i, f"{H[i, j]:+.2f}", ha="center", va="center", fontsize=5.2,
-                        color="white" if abs(H[i, j]) > 0.6 * v else P.INK)
-    ax.grid(False)
-    ax.set_xlabel("training months (×1,000 stocks), grouped by DGP and signal R²")
-    ax.set_title(f"Paired difference in {lab} relative to the free model R6 (blue = better than R6; "
-                 f"colour clipped at ±{v})", loc="left", fontsize=9.5, pad=30)
-    fig.colorbar(im, ax=ax, shrink=0.6)
+    for ax, s in zip(np.atleast_1d(axs), snrs):
+        cols = [(d, s, tt) for d in DGP_ORDER for tt in TT_]
+        H = np.array([[dS[metric].get((d, s_, tt, m), np.nan) for (d, s_, tt) in cols] for m in models])
+        im = ax.imshow(np.clip(H, -v, v), cmap=P.DIVERGING.reversed(), vmin=-v, vmax=v, aspect="auto")
+        ax.set_yticks(range(len(models)), models, fontsize=8)
+        ax.set_xticks(range(len(cols)), [f"{tt}" for (_, _, tt) in cols], fontsize=7)
+        for j, (d, _, tt) in enumerate(cols):
+            if tt == TT_[0]:
+                ax.text(j + (len(TT_) - 1) / 2, -0.8, d, fontsize=8, ha="center", va="bottom", color=P.INK)
+                if j > 0:
+                    ax.axvline(j - 0.5, color="white", lw=2.5)
+        for i in range(len(models)):
+            for j in range(len(cols)):
+                if not np.isnan(H[i, j]):
+                    ax.text(j, i, f"{H[i, j]:+.2f}", ha="center", va="center", fontsize=6.3,
+                            color="white" if abs(H[i, j]) > 0.6 * v else P.INK)
+        ax.grid(False)
+        ax.set_title(f"signal R² {s:.1%}", loc="left", fontsize=9.5, pad=26)
+    np.atleast_1d(axs)[-1].set_xlabel("training months (×1,000 stocks)")
+    fig.suptitle(f"Paired difference in {lab} vs the free model R6 (blue = better; colour clipped at ±{v})",
+                 x=0.01, ha="left", fontsize=10)
+    fig.colorbar(im, ax=axs, shrink=0.5, pad=0.01)
     P.save(fig, FIG / f"03_sim_delta_heatmap_{metric}.png")
 
 # restriction test: mean of G - D (Corollary 2) by DGP

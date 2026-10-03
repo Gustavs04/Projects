@@ -90,6 +90,19 @@ recorded so it is not repeated.
 5. Two LightGBM jobs on 4 cores stalled (OpenMP oversubscription: a 5-second
    replication took minutes). **Fixed** with a thread cap (`CTML_NJOBS`).
 
+6. Final run: 6 DGPs × 2 signals × 3 training lengths × 5 replications (180
+   cells, ~2 h on 3 threads). Results in `outputs/tables/sim_*.csv`.
+7. **Hypothesis that failed:** the `weak` DGP (correct but thin-margin sort) was
+   added expecting the marginal projection to pay there. It did not (ΔR² −0.005
+   to +0.004). Month-level check: with a thin population margin the realised
+   cross-section's size sort is slightly negative in some months (9 of 60 in one
+   replication), so the truth leaves the month's cone; in every month in which the
+   truth satisfied the constraints the projection was at least as accurate
+   (Proposition 1 verified, no bug).
+8. Ridge beats the free LightGBM in most simulated cells (truths are near-additive);
+   reported as a caveat. The CT-combination rung has correlation 0.77 with the
+   truth but R² 0.18 — a scale effect of averaging slopes over p.
+
 ## 6. Experiment 4 — CT on the 153 JKP factors
 
 * Expected-utility gains of the CT timer are identical with and without CT2:
@@ -144,8 +157,15 @@ recorded so it is not repeated.
   stage (prep, run with all 13 rungs + projections, evaluate, diagnose) runs.
   The real run needs WRDS.
 
+* Hybrid rung R5c (partial constraints only where the original evidence used
+  controls; JKP `controls` column, meaning inferred: Jegadeesh–Titman sorts = 0,
+  Bhandari with size/beta controls = 1, Fama–French 1992 Fama–MacBeth = 2) and a
+  "reliable" sign source added; smoke-tested.
+* Experiment 7 (Goyal–Welch, thesis setting) written and tested on a synthetic file.
+
 ## 9. Open items / not done
 
 * Stock-level results (experiment 6) require the WRDS run.
-* Time-series CT replication with Goyal–Welch predictors (data not reachable).
+* Time-series CT with Goyal–Welch predictors: script ready (experiment 7), data not
+  reachable here.
 * Soft restrictions (Bayesian/penalised, bagged CT) are discussed but not run.

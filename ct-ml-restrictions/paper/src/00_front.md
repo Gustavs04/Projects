@@ -76,7 +76,13 @@ This paper explains that finding and proposes alternatives. Our contributions:
    onto marginal constraints, and *theme-directional* monotonicity imposed through a
    reparametrisation.
 5. **Evidence (Sections 6–7).** A Monte Carlo calibrated to JKP theme correlations
-   covers every combination of right and wrong partial and marginal signs. On the
+   covers every combination of right and wrong partial and marginal signs. Partial
+   monotonicity follows a bias–variance crossover (large gains with little data,
+   losses with more data once interactions reverse a sign); the theme-directional
+   restriction is the most robust tree restriction; a 50/50 blend of the restricted
+   and free models is the best insurance; and marginal projections almost never bind
+   when the published sorts are right and are very costly when they are wrong —
+   exactly the cases the restriction test flags. On the
    153 JKP factor premia, CT's restrictions replicate: out-of-sample $R^2$ against the
    historical average rises from 0.08% (unrestricted univariate regressions,
    combined) to 0.42% (CT1+CT2) for capped value-weighted factors, and CT2 raises
@@ -361,6 +367,7 @@ collapse onto measure A, the theme-directional model recovers the tilted contour
 | R3 | LightGBM, one characteristic per tree | — | — |
 | R4 | R3 + monotone | partial = marginal per component | fit |
 | R5 | LightGBM monotone, interactions | partial, everywhere | fit |
+| R5c | R5, constraints only where the original evidence used controls | partial, selective | fit |
 | R6 | LightGBM free (Geertsema's specification) | — | — |
 | R7a/b/c | isotonic per characteristic; EW / ridge / NNLS join | marginal per path | fit |
 | T | LightGBM on theme coordinates, monotone in theme scores | directional | fit |

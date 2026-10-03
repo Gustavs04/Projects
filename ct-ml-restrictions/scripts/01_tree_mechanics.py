@@ -228,18 +228,11 @@ SWm = SW.groupby(["snr", "n_train", "b", "partial_B", "model"]).r2_truth.mean().
 SWm.to_csv(TAB / "toy_value_pair_sweep.csv")
 print("\nB2. R^2 against the truth (1 = perfect), mean of 3 reps")
 print(SWm.round(3).to_string())
-fig, axs = P.plt.subplots(1, 4, figsize=(13, 3.4), sharey=True)
-for ax, ((snr, n_tr), g) in zip(axs, SWm.groupby(level=["snr", "n_train"])):
-    g = g.droplevel(["snr", "n_train"])
-    for k, (kind, lab) in enumerate(MODELS):
-        ax.plot(g.index.get_level_values("partial_B"), g[lab], marker="o", ms=4, color=P.SERIES[k], label=lab)
-    ax.axvline(0, color=P.AXIS, lw=1)
-    ax.set_title(f"signal R² {snr:.0%}, n = {n_tr:,}", loc="left")
-    ax.set_xlabel("true partial effect of B\n(negative = theory wrong ceteris paribus)")
-axs[0].set_ylabel("R² against the true expected return")
-axs[0].set_ylim(bottom=max(-0.2, float(np.nanmin(SWm.values)) - 0.05))
-axs[-1].legend(loc="lower left")
-P.save(fig, FIG / "01_value_pair_sweep.png")
+import importlib.util as _ilu  # same 2 x 2 layout as scripts/01c_replot_sweep.py
+_spec = _ilu.spec_from_file_location("replot", __file__.replace("01_tree_mechanics.py", "01c_replot_sweep.py"))
+_rp = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_rp)
+_rp.plot_sweep(SWm, FIG / "01_value_pair_sweep.png")
 
 # ------------------------------------------------------------- C. real trees
 # a strong within-theme hedge at high signal so the first trees split on B

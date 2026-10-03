@@ -133,8 +133,10 @@ $D = \lVert f-P_Cf\rVert^2$ (known ex ante). Then
 $G - D = 2\langle P_Cf - f,\ r - P_Cf\rangle$ and, if $m\in C$,
 $\mathbb E[G - D \mid f] \ge 0$.
 
-*Proof.* Algebra gives the identity; taking expectations replaces $r$ by $m$ and
-(3.1) gives the sign. $\square$
+*Proof.* Expanding the squares gives the identity. Since $f$ and $P_Cf$ are known
+before $r$ is realised, $\mathbb E[G-D\mid f]=2\langle P_Cf-f,\,m-P_Cf\rangle$, which
+is $\ge0$ by the variational inequality $\langle f-P_Cf,\,c-P_Cf\rangle\le0$
+($c=m\in C$) used in the proof of Proposition 1. $\square$
 
 **Remark (soft restrictions).** For $\alpha\in[0,1]$ the partial projection
 $g_\alpha=(1-\alpha)f+\alpha P_Cf$ also cannot hurt when $m\in C$: by convexity of

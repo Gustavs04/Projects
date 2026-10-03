@@ -55,10 +55,16 @@ python scripts/06_wrds_stock_ladder.py diagnose --mode fast --signs jkp
 * `--impute none` (default) keeps NaN, as in the notebook and Geertsema. `all`
   fills missing ranks with 0.5 for every rung (exact monotonicity for every
   method, same information for every model).
-* `--signs jkp | insample | pubdate`: published sign (look-ahead inside
+* `--signs jkp | insample | pubdate | reliable`: published sign (look-ahead inside
   1990–2010: 131 of 142 dated characteristics were published after 1990), sign of
-  the univariate slope on pre-1990 data, or published sign switched on only after
-  publication.
+  the univariate slope on pre-1990 data, published sign switched on only after
+  publication, or published sign only where the original result was significant
+  and the pre-1990 data agree (others unrestricted).
+* Rung `R5c mono-controls` imposes partial (monotone) signs only on characteristics
+  whose original evidence controlled for other characteristics (JKP
+  `factor_details.xlsx` column `controls` = 2; our reading of that undocumented
+  column is an assumption to verify) — the partial restriction where the theory
+  claim is partial.
 * Rungs can be subset with `--rungs "R5 mono" "R6 free" ...` to save time.
 
 ## Resources

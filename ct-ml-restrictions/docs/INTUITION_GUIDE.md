@@ -150,7 +150,7 @@ wrong) to remove variance.
   variance left → mostly bias → R5 loses Sharpe ratio vs R6.
 
 Our experiment 1 sweep shows exactly this (figure `01_value_pair_sweep.png`): with
-20,000 noisy observations the monotone model has R² against the truth of 0.80–0.93
+20,000 noisy observations the monotone model has R² against the truth of 0.64–0.93
 while the free model is *negative*, even when the partial sign is wrong; with
 300,000 cleaner observations the free model wins by 0.26 when the partial sign is
 wrong. A second reason (THEORY §7): with many interacting characteristics a partial
@@ -211,4 +211,10 @@ correlation between your forecast and the truth raises the Sharpe ratio
 4. A projection onto the marginal constraints cannot hurt if the published sorts
    are right, keeps every interaction, and yields a test of whether the model or
    the theory is right where they disagree.
-5. Watch the LightGBM "advanced"/"intermediate" + missing-values monotonicity leak.
+5. Restrictions are substitutes: on equal-weighted factors CT2 helps the free
+   models but hurts models that are already monotone (and the restriction test
+   flags it). Stack restrictions only where the forecast is still noisy.
+6. In portfolios, "non-negative" must mean non-negative *implied premia* in the Σ⁻¹
+   metric; w ≥ 0 is a statistical regulariser whose sign of effect depends on the
+   setup.
+7. Watch the LightGBM "advanced"/"intermediate" + missing-values monotonicity leak.

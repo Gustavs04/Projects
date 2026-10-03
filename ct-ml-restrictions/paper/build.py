@@ -66,7 +66,7 @@ p.author,p.date{text-align:center;margin:.2em}
 div.abstract{margin:1.5em 2em;font-size:.95em} div.abstract-title{font-weight:bold;text-align:center}
 figure{margin:1.2em auto;text-align:center;page-break-inside:avoid} figure img{max-width:100%}
 figcaption{font-size:.88em;color:#333;margin-top:.4em;text-align:left}
-table{border-collapse:collapse;margin:1em auto;font-size:.85em;page-break-inside:avoid}
+table{border-collapse:collapse;margin:1em auto;font-size:.85em} tr{page-break-inside:avoid} thead{display:table-header-group}
 th,td{border-top:1px solid #ccc;padding:.25em .6em;text-align:left} thead th{border-bottom:1.5px solid #333}
 caption{caption-side:bottom;font-size:.88em;color:#333;padding-top:.4em;text-align:left}
 code{font-size:.88em} math{font-size:1.05em}
@@ -94,10 +94,11 @@ def assemble() -> str:
         figs.setdefault(stem, len(figs) + 1)
         return f"![Figure {figs[stem]}. {cap}]({path})"
     doc = re.sub(r"!\[(.*?)\]\(([^)]+)\)", fig_caption, doc)
-    missing = set(re.findall(r"@FIG:([\w\-]+)", doc)) - set(figs)
+    lab = r"@FIG:([\w\-]+(?:\.\d+)?)"
+    missing = set(re.findall(lab, doc)) - set(figs)
     if missing:
         raise SystemExit(f"figure references without a figure: {missing}")
-    doc = re.sub(r"@FIG:([\w\-]+)", lambda m: f"Figure {figs[m.group(1)]}", doc)
+    doc = re.sub(lab, lambda m: f"Figure {figs[m.group(1)]}", doc)
     tabs = {}
     for k in re.findall(r"@TABCAP:(\w+)", doc):
         tabs.setdefault(k, len(tabs) + 1)

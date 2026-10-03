@@ -39,7 +39,7 @@ predictors (LightGBM/XGBoost), do they help, and is there a smarter way?
 | Monotone (partial) constraints, factor timing | VW: help LightGBM, hurt XGBoost; EW: help every tree model |
 | Factor portfolio (153 factors, 1990–2024) | tangency 1.67; w ≥ 0 1.82; truncated μ 1.50; Σ⁻¹-projected μ 1.64; ridge SDF 1.92 |
 | Tree audit | LightGBM `advanced` (and sometimes `intermediate`) leak monotonicity with NaN; `basic`/XGBoost exact |
-| Monte Carlo (6 DGPs × right/wrong partial/marginal) | see paper §6 |
+| Monte Carlo (6 DGPs × right/wrong partial/marginal signs, 5 reps) | partial monotone: big gains with little data, losses once interactions reverse signs (crossover); theme-directional most robust; 50/50 blend best insurance; marginal projections ≈ 0 when sorts right, very costly when wrong; the restriction test flags exactly those cells |
 
 **What needs WRDS (ready to run).** `notebooks/stock_ladder_wrds_colab.ipynb`: the
 ladder R1–R7 + T, X5/X6, P-cov/P-spr/P-mono, blend, restriction test, exact audit,

@@ -271,7 +271,7 @@ if __name__ == "__main__":
     ap.add_argument("stage", choices=["pull", "prep", "run", "evaluate", "diagnose", "final", "smoke"])
     ap.add_argument("--wrds-user")
     ap.add_argument("--mode", default="fast", choices=list(MODES))
-    ap.add_argument("--signs", default="jkp", choices=["jkp", "insample", "pubdate"])
+    ap.add_argument("--signs", default="jkp", choices=["jkp", "insample", "pubdate", "reliable"])
     ap.add_argument("--impute", default="none", choices=["none", "all", "constrained"])
     ap.add_argument("--mono-method", default="basic", choices=["basic", "intermediate", "advanced"])
     ap.add_argument("--rungs", nargs="*")
