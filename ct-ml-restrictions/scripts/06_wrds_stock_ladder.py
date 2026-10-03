@@ -66,8 +66,8 @@ MODES = {
                   lgb=dict(GEERTSEMA, n_estimators=60, learning_rate=1 / 6, num_leaves=31, min_child_samples=300),
                   xgb=dict(XGB_G, n_estimators=60, learning_rate=1 / 6, max_depth=4, min_child_weight=300)),
 }
-RUNGS = ["R1 ridge", "R1s sign-LS", "R2 CT-comb", "R3 additive", "R4 additive+mono", "R5 mono", "R6 free",
-         "R7a iso+EW", "R7b iso+ridge", "R7c iso+NNLS", "T theme-dir", "X5 xgb-mono", "X6 xgb-free"]
+RUNGS = ["R1 ridge", "R1s sign-LS", "R2 CT-comb", "R3 additive", "R4 additive+mono", "R5 mono", "R5c mono-controls",
+         "R6 free", "R7a iso+EW", "R7b iso+ridge", "R7c iso+NNLS", "T theme-dir", "X5 xgb-mono", "X6 xgb-free"]
 
 
 def outdir(tag):
@@ -108,10 +108,12 @@ def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, im
         k = int(np.searchsorted(tm, a, "left"))
         k2 = len(tm) if i + 1 == len(anchors) else int(np.searchsorted(tm, anchors[i + 1], "left"))
         s = W.sign_vector(S, signs, pd.Timestamp(a))
+        s_partial = s * (S["controls"].fillna(0).to_numpy() == 2)   # partial signs only where evidence was partial
         t0 = time.time()
         ttr = tm[:k].astype("datetime64[M]").astype(int)
         preds, info = LD.fit_predict(X[:k], y[:k], ttr, X[k:k2], s, themes, rungs, cfg["lgb"], cfg["xgb"],
-                                     early_stopping=cfg["early_stopping"], mono_method=mono_method, impute=impute)
+                                     early_stopping=cfg["early_stopping"], mono_method=mono_method, impute=impute,
+                                     s_partial=s_partial)
         tte = tm[k:k2].astype("datetime64[M]").astype(int)
         if "R6 free" in preds and projections:
             post, diag = LD.postprocess(preds, X[k:k2], tte, s, which=list(projections),

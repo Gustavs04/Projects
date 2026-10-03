@@ -4,7 +4,7 @@ subtitle: "Working draft — theory, Monte Carlo and JKP evidence"
 author: "Gustavs Doniņš (research assistant, University of Amsterdam)"
 date: "October 2026 — draft for discussion"
 abstract: |
-  Campbell and Thompson (2008) show that two weak restrictions from economic theory — a predictor's slope must have the theoretically expected sign, and the forecast equity premium must be non-negative — let simple predictive regressions beat the historical average. We ask how these restrictions can be imposed on machine-learning models with many interacting predictors, such as the gradient-boosted trees that dominate the JKP common-task leaderboard, and whether they help. We make four points. First, both restrictions are projections onto convex cones; if the truth satisfies the restriction, the projected forecast is closer to the true conditional mean in every period, by at least the distance moved, and its correlation with the truth — hence the Sharpe ratio of the forecast-weighted portfolio — cannot fall. The same inequality delivers a test of the restriction whose statistic is the realised return of the theory portfolios the model bets against. Second, in the cross-section the two restrictions coincide: a univariate cross-sectional slope is a long–short portfolio return, so both become one linear constraint per published anomaly, imposed by a small non-negative least-squares problem each month without touching the model's interactions. Third, "the theory sign" is a marginal (sorting) statement, while monotone constraints in LightGBM and XGBoost impose partial (ceteris-paribus) signs; in the JKP factors 50 of the 138 factors with a positive premium receive a negative tangency weight, and with many correlated characteristics a partial-sign constraint removes little variance while adding bias. Fourth, the "paths first, join later" architecture spans exactly the monotone tree class, so any extra flexibility must break a partial sign; restricting marginal or theme-directional behaviour avoids this. A Monte Carlo calibrated to JKP correlations and an out-of-sample study of the 153 JKP factor premia (1975–2024) support these predictions: the CT restrictions raise the out-of-sample R² of factor-premium forecasts from 0.08% to 0.42%, and the non-negativity restriction improves every multivariate model we consider in the post-publication sample. A complete pipeline for the stock-level study on WRDS data accompanies the paper.
+  Campbell and Thompson (2008) show that two weak restrictions from economic theory — a predictor's slope must have the theoretically expected sign, and the forecast equity premium must be non-negative — let simple predictive regressions beat the historical average. We ask how these restrictions can be imposed on machine-learning models with many interacting predictors, such as the gradient-boosted trees that dominate the JKP common-task leaderboard, and whether they help. We make four points. First, both restrictions are projections onto convex cones; if the truth satisfies the restriction, the projected forecast is closer to the true conditional mean in every period, by at least the distance moved, and its correlation with the truth — hence the Sharpe ratio of the forecast-weighted portfolio — cannot fall. The same inequality delivers a test of the restriction whose statistic is the realised return of the theory portfolios the model bets against. Second, in the cross-section the two restrictions coincide: a univariate cross-sectional slope is a long–short portfolio return, so both become one linear constraint per published anomaly, imposed by a small non-negative least-squares problem each month without touching the model's interactions. Third, "the theory sign" is a marginal (sorting) statement, while monotone constraints in LightGBM and XGBoost impose partial (ceteris-paribus) signs; in the JKP factors 50 of the 138 factors with a positive premium receive a negative tangency weight, and with many correlated characteristics a partial-sign constraint removes little variance while adding bias. Fourth, the "paths first, join later" architecture spans exactly the monotone tree class, so any extra flexibility must break a partial sign; restricting marginal or theme-directional behaviour avoids this. A Monte Carlo calibrated to JKP correlations and an out-of-sample study of the 153 JKP factor premia (1975–2024) support these predictions, conditionally: for capped value-weighted factors the CT restrictions raise the out-of-sample R² of factor-premium forecasts from 0.08% to 0.42%, and the non-negativity restriction raises the R² of every unrestricted multivariate model in both value- and equal-weighted factors, but restrictions act as substitutes — stacked on an already monotone model it can lower accuracy — and no single improvement is statistically significant on its own. A complete pipeline for the stock-level study on WRDS data accompanies the paper.
 ---
 
 # 1. Introduction
@@ -79,8 +79,17 @@ This paper explains that finding and proposes alternatives. Our contributions:
    covers every combination of right and wrong partial and marginal signs. On the
    153 JKP factor premia, CT's restrictions replicate: out-of-sample $R^2$ against the
    historical average rises from 0.08% (unrestricted univariate regressions,
-   combined) to 0.42% (CT1+CT2), and CT2 improves every multivariate model in the
-   post-publication sample, where the signs were knowable.
+   combined) to 0.42% (CT1+CT2) for capped value-weighted factors, and CT2 raises
+   the out-of-sample $R^2$ of every unrestricted multivariate model in value- and
+   equal-weighted factors and in the post-publication sample, where the signs were
+   knowable — consistently, though no single improvement is significant on its own.
+   For equal-weighted factors the literal CT restrictions add nothing and CT2 lowers
+   the accuracy of already-monotone models: restrictions are substitutes, as the
+   bias–variance logic predicts.
+   In the factor portfolio, the binding problem is estimation error: a restriction
+   on implied premia in the $\Sigma^{-1}$ metric is the CT-consistent one
+   (Proposition 4), while the non-negative-weight constraint helps or hurts
+   depending on how much estimation error it removes.
 
 The stock-level ladder itself requires WRDS data; Section 8 describes the pipeline
 that extends the earlier ladder with the new rungs and the restriction test, and
@@ -193,7 +202,7 @@ $N=1{,}000$ and a monthly $R^2$ of 0.5% the bound is an annual Sharpe ratio of 7
 realised ratios are far lower because residuals are correlated and forecasts noisy,
 but the mapping makes Corollary 1 economically relevant: a true cone restriction
 cannot lower the correlation with the truth, so it cannot lower this Sharpe ratio
-(Figure 1).
+(@FIG:02_r2_to_sharpe).
 
 ![CT's $R^2$-to-Sharpe mapping in the time series (left) and its cross-sectional analogue (right).](../outputs/figures/02_r2_to_sharpe.png){width=95%}
 
@@ -208,7 +217,7 @@ $x_j$ never lowers the forecast. In the linear Gaussian case
 $m(x)=\beta'x$, $\operatorname{Cov}(x)=\Sigma$, the marginal slope is
 $(\Sigma\beta)_j/\Sigma_{jj}=\beta_j+\sum_{k\ne j}\beta_k\Sigma_{jk}/\Sigma_{jj}$
 (Lemma 2), so the two signs differ whenever spill-overs through correlated
-characteristics dominate the own effect (Figure 3).
+characteristics dominate the own effect (@FIG:02_marginal_vs_partial).
 
 ![Two predictors, slope of $x_1$ = 1: the sort on $x_2$ is positive iff $\rho+\beta_2>0$; the partial sign is that of $\beta_2$.](../outputs/figures/02_marginal_vs_partial.png){width=60%}
 
@@ -216,7 +225,7 @@ Both disagreements occur in the data. Using the signed JKP factor returns over
 1972–2024 (all 153 factors complete), 138 factors have a positive mean — the
 marginal sign agrees with the original paper. Of these 138, **50 receive a negative
 weight in the (Ledoit–Wolf) tangency portfolio** and **53 have a negative alpha when
-regressed on the other factors of their own theme** (Table 1). Tangency weights and
+regressed on the other factors of their own theme** (@TAB:signs). Tangency weights and
 within-theme alphas are partial objects; the theory makes no claim about their
 signs, and a model that respects the marginal signs will typically need negative
 partial loadings on roughly a third of the characteristics. This is the same
@@ -234,7 +243,7 @@ sign-restricted shape functions reversed 40–51% of the signs.
 | 1990–2024 mean > 0 | 129 |
 | sign of pre-1990 mean = sign of 1990–2024 mean | 129 |
 
-: Table 1. Marginal versus partial signs in the JKP factors (US, capped value weights). Source: `outputs/tables/jkp_sign_reliability.csv`, `jkp_marginal_vs_partial.csv`.
+: @TABCAP:signs Marginal versus partial signs in the JKP factors (US, capped value weights). Source: `outputs/tables/jkp_sign_reliability.csv`, `jkp_marginal_vs_partial.csv`.
 
 The reverse case — a positive partial effect with a negative sort — arises for weak
 characteristics correlated with strong ones. Signed size is negatively correlated
@@ -253,7 +262,11 @@ outputs of everything below the left child are capped (and below the right child
 floored) at the midpoint ("basic") or at tighter data-dependent bounds
 ("intermediate", "advanced"; Auguste et al., 2020), so later splits on other
 characteristics cannot reverse the order. Every tree is monotone and so is their
-sum. Interaction constraints `[[0],[1],…]` restrict each tree to one
+sum (@FIG:02_monotone_split_mechanics).
+
+![How a monotone constraint propagates through a tree: the order set by a split on a constrained characteristic is protected by caps and floors on everything below it.](../outputs/figures/02_monotone_split_mechanics.png){width=100%}
+
+Interaction constraints `[[0],[1],…]` restrict each tree to one
 characteristic, producing an additive model in which partial and marginal effects
 of each component coincide.
 
@@ -264,7 +277,7 @@ without approximation (`ctml.models.trees.audit_monotone`). Without missing
 values, all LightGBM methods and XGBoost were exact. With 15% missing values,
 LightGBM's "advanced" method violated monotonicity (worst wrong-way step 5.5% of
 the prediction's standard deviation, 24 of 30 features), "intermediate" leaked
-slightly in 3 of 8 seeds ($\le$0.5%), and "basic" and XGBoost remained exact;
+slightly in 3 of 8 seeds (at most 0.5%), and "basic" and XGBoost remained exact;
 switching LightGBM's missing-value handling off removed every violation. The
 earlier ladder used "intermediate" on data with many missing ranks; we default to
 "basic" and audit every fitted model.
@@ -278,7 +291,7 @@ earlier ladder used "intermediate" on data with many missing ranks; we default t
 | XGBoost hist | 15% missing | 0 | 0 |
 | any LightGBM method, `use_missing=False` | 15% missing | 0 | 0 |
 
-: Table 2. Exact monotonicity audit. Source: `outputs/tables/tree_audit*.csv`.
+: @TABCAP:audit Exact monotonicity audit. Source: `outputs/tables/tree_audit*.csv`.
 
 ![First trees of a free and a monotone LightGBM model on two correlated value measures whose partial effects have opposite signs. Orange nodes split on measure B. The free tree gives the high-B branch the lower value (a hedge); the monotone tree cannot and splits on A only.](../outputs/figures/01_trees_free_vs_mono.png){width=100%}
 
@@ -294,7 +307,7 @@ essentially no regularisation for large $d$. An intuitive version: a partial-sig
 constraint only compares two stocks when one dominates the other in every
 characteristic. Simulating stocks with the JKP factor correlation structure, the
 share of such pairs is 11% for 5 characteristics, 0.9% for 10, 0.005% for 20 and
-zero in 20,000 draws for 30 or more (Figure 5). At observed stocks a
+zero in 20,000 draws for 30 or more (@FIG:02_partial_order_comparability). At observed stocks a
 153-dimensional monotonicity constraint restricts almost nothing; in a boosted tree
 it bites through the axis-aligned way trees extrapolate, adding bias without much
 variance reduction.
@@ -334,7 +347,7 @@ $z_j$ of each JKP theme $g$ by the theme score $u_g=\frac1{|g|}\sum_{j\in g}z_j$
 deviations $e_j=z_j-u_g$. Moving a stock up on every measure of a theme raises
 $u_g$ and leaves the deviations unchanged, so a standard monotone constraint on
 $u_g$ alone (deviations free) imposes "more of the theme is better" while allowing
-hedges between measures of the same theme and interactions (Lemma 4). Figure 7
+hedges between measures of the same theme and interactions (Lemma 4). @FIG:01_value_pair_surfaces
 shows the fitted surfaces for the two-value-measure example: the monotone models
 collapse onto measure A, the theme-directional model recovers the tilted contours.
 
@@ -356,6 +369,6 @@ collapse onto measure A, the theme-directional model recovers the tilted contour
 | P-mono | projection of R6 on monotone sorts | marginal shape | post-fit |
 | B | ½ R5 + ½ R6 | soft | combination |
 
-: Table 3. The extended restriction ladder.
+: @TABCAP:ladder The extended restriction ladder.
 
 <!-- RESULTS-SECTIONS -->

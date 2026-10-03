@@ -57,10 +57,14 @@ Evidence (all reproducible here except experiment 6):
   plentiful and the partial sign is wrong.
 * **Experiment 3** (Monte Carlo, JKP-calibrated correlations, 6 DGPs covering every
   combination of right/wrong partial and marginal signs).
-* **Experiment 4** (153 JKP factors, 1975–2024): CT replicates on factor premia —
-  per-factor CT regressions go from R²_OS +0.08% (raw) to +0.42% with CT1+CT2;
-  CT2 improves every multivariate model (e.g. pooled OLS −2.98% → +0.29%) and, in
-  the post-publication sample where signs were knowable, every model.
+* **Experiment 4** (153 JKP factors, 1975–2024): for capped value-weighted factors
+  CT replicates on factor premia — per-factor CT regressions go from R²_OS +0.08%
+  (raw) to +0.42% with CT1+CT2 — and CT2 improves every multivariate model (e.g.
+  pooled OLS −2.98% → +0.29%), also post-publication. Equal-weighted factors are
+  more predictable (0.8%), the literal CT restrictions add nothing there, CT2 still
+  helps every *unrestricted* model but hurts already-monotone ones (the restriction
+  test rejects, t ≈ −2.2): restrictions are substitutes. No single gain is
+  significant on its own.
 * **Experiment 5** (portfolio): non-negativity on weights vs on forecasts.
 * **Experiment 6** (stock level, WRDS): code and notebook ready; to be run with WRDS
   access.

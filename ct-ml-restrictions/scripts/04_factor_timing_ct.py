@@ -28,6 +28,8 @@ Models   per-factor univariate CT regressions (raw / CT1 / CT1+CT2) combined
 """
 from __future__ import annotations
 
+import argparse
+import os
 import time
 import warnings
 
@@ -46,13 +48,18 @@ from ctml.models import trees as TR
 warnings.filterwarnings("ignore")
 ensure_dirs()
 P.style()
+ap = argparse.ArgumentParser()
+ap.add_argument("--weighting", default="vw_cap", choices=["vw_cap", "ew", "vw"])
+WEIGHTING = ap.parse_args().weighting
+SFX = "" if WEIGHTING == "vw_cap" else f"_{WEIGHTING}"     # robustness runs get their own files
+NJ = int(os.environ.get("CTML_NJOBS", "4"))
 OOS_START, OOS_END = "1975-01-31", "2024-12-31"
 MIN_HIST = 60
 
 # --------------------------------------------------------------------- data
-F = J.load_factors("vw_cap")
+F = J.load_factors(WEIGHTING)
 meta = J.factor_meta()
-themes_ret = J.load_themes("vw_cap")
+themes_ret = J.load_themes("vw_cap") if WEIGHTING == "vw_cap" else None
 mkt = J.load_market()
 dates = F.index
 theme_of = meta["theme"].str.lower().str.replace(" ", "_").str.replace("-", "_")
@@ -67,6 +74,8 @@ feat["ret_1"] = F
 feat["ret_12"] = roll_sum(F, 12, 10)
 feat["ret_60_12"] = roll_sum(F, 48, 36).shift(12)
 feat["vol_36"] = F.rolling(36, min_periods=24).std()
+if themes_ret is None:   # rebuild equal-weighted theme returns from the factors of this weighting
+    themes_ret = pd.DataFrame({g: F[theme_of.index[theme_of == g]].mean(axis=1) for g in theme_of.unique()})
 th12 = themes_ret.rolling(12, min_periods=10).sum()
 feat["theme_12"] = pd.DataFrame({c: th12[theme_of[c]] if theme_of[c] in th12 else np.nan for c in F.columns})
 pub = meta["pub_year"].fillna(2021)
@@ -143,14 +152,14 @@ long["d"] = (long["y"] - long["ha_t"]) / long["sig"]        # vol-scaled deviati
 oos = long[(long.tdate >= OOS_START) & (long.tdate <= OOS_END)].copy()
 years = sorted(oos.tdate.dt.year.unique())
 LGBP = dict(n_estimators=500, learning_rate=0.02, num_leaves=15, min_child_samples=500,
-            verbose=-1, n_jobs=4, deterministic=True, force_row_wise=True, random_state=0)
-XGBP = dict(n_estimators=500, learning_rate=0.02, max_depth=4, min_child_weight=500, n_jobs=4,
+            verbose=-1, n_jobs=NJ, deterministic=True, force_row_wise=True, random_state=0)
+XGBP = dict(n_estimators=500, learning_rate=0.02, max_depth=4, min_child_weight=500, n_jobs=NJ,
             random_state=0, tree_method="hist")
 pooled = {k: np.full(len(oos), np.nan) for k in ["OLS", "sign-LS", "LGB free", "LGB mono", "LGB additive",
                                                   "LGB add+mono", "XGB free", "XGB mono"]}
 best_iters = []
 oos_pos = {i: k for k, i in enumerate(oos.index)}
-ck = CACHE / "factor_pooled.parquet"
+ck = CACHE / f"factor_pooled{SFX}.parquet"
 if ck.exists():
     PP = pd.read_parquet(ck)
     for k in pooled:
@@ -195,7 +204,7 @@ else:
         if yr % 10 == 0:
             print(f"  refit {yr}: train {len(tr):,}  test {len(te):,}  ({time.time() - t0:.0f}s)")
     pd.DataFrame(pooled, index=oos.index).to_parquet(ck)
-    pd.DataFrame(best_iters).to_csv(TAB / "factor_best_iters.csv", index=False)
+    pd.DataFrame(best_iters).to_csv(TAB / f"factor_best_iters{SFX}.csv", index=False)
 
 for k, v in pooled.items():
     oos[k] = oos["ha_t"] + oos["sig"] * v                    # back to return units
@@ -208,7 +217,7 @@ oos["HA"] = oos["ha_t"]
 oos["zero"] = 0.0
 MODELS = (["zero", "TS-CT raw", "TS-CT ct1", "TS-CT ct1+ct2", "TS-CT ct1+ct2pub"] + [k for k in pooled]
           + [k + " +ct2" for k in pooled] + [k + " +ct2pub" for k in pooled])
-oos.to_parquet(CACHE / "factor_oos.parquet")
+oos.to_parquet(CACHE / f"factor_oos{SFX}.parquet")
 
 
 # ------------------------------------------------------------------ evaluate
@@ -240,7 +249,7 @@ EV = pd.concat([evaluate(oos, "1975-2024"),
                 evaluate(oos[oos.tdate.dt.year >= 2000], "2000-2024"),
                 evaluate(oos[oos.post_pub > 0], "post-publication"),
                 evaluate(oos[oos.post_pub == 0], "pre-publication")])
-EV.to_csv(TAB / "factor_ct_forecasts.csv", index=False)
+EV.to_csv(TAB / f"factor_ct_forecasts{SFX}.csv", index=False)
 with pd.option_context("display.width", 200):
     print(EV[EV["sample"] == "1975-2024"].set_index("model").round(4).to_string())
 
@@ -274,7 +283,7 @@ for mname in ["TS-CT raw", "TS-CT ct1", "TS-CT ct1+ct2", "OLS", "OLS +ct2", "sig
                           mean_sr_timer=d.sr_timer.mean(), mean_sr_ha=d.sr_ha.mean(),
                           mean_sr_bh=d.sr_bh.mean()))
 EC = pd.DataFrame(econ_rows)
-EC.to_csv(TAB / "factor_ct_economic.csv", index=False)
+EC.to_csv(TAB / f"factor_ct_economic{SFX}.csv", index=False)
 print(EC.round(3).to_string(index=False))
 
 
@@ -295,7 +304,7 @@ for c in PR:
     dsr, t = E.sharpe_diff(PR[c].to_numpy(), PR["HA"].to_numpy()) if c != "HA" else (np.nan, np.nan)
     PS.append(dict(portfolio=c, SR=E.sharpe(PR[c]), dSR_vs_HA=dsr, t=t, mean_ann=PR[c].mean() * 12))
 PS = pd.DataFrame(PS)
-PS.to_csv(TAB / "factor_ct_portfolios.csv", index=False)
+PS.to_csv(TAB / f"factor_ct_portfolios{SFX}.csv", index=False)
 print(PS.round(3).to_string(index=False))
 
 # ------------------------------------------------------------------- figures
@@ -315,7 +324,7 @@ ax.set_title("Forecasting 153 JKP factor premia, 1975-2024\ngreen = with an econ
 for i, v in enumerate(vals):
     ax.text(v + (0.02 if v >= 0 else -0.02), len(show) - 1 - i, f"{v:.2f}", va="center",
             ha="left" if v >= 0 else "right", fontsize=7, color=P.INK2)
-P.save(fig, FIG / "04_factor_r2.png")
+P.save(fig, FIG / f"04_factor_r2{SFX}.png")
 
 # CT relation: per-factor R2 vs Sharpe of the timer relative to HA timer
 d = per_factor["TS-CT ct1+ct2"]
@@ -331,7 +340,7 @@ ax.set_xlabel("factor's out-of-sample R² vs HA (%)")
 ax.set_ylabel("Sharpe of CT timer minus HA timer (p.a.)")
 ax.set_title("Per factor: does a higher R² buy a higher Sharpe ratio?", loc="left")
 ax.legend()
-P.save(fig, FIG / "04_factor_r2_vs_sharpe.png")
+P.save(fig, FIG / f"04_factor_r2_vs_sharpe{SFX}.png")
 
 cum = PR.cumsum()
 fig, ax = P.plt.subplots(figsize=(8, 3.8))
@@ -340,5 +349,19 @@ for k, c in enumerate(["1/N buy-and-hold", "HA", "TS-CT ct1+ct2", "LGB free", "L
 ax.set_ylabel("cumulative return / monthly sd")
 ax.set_title("Timed portfolio of all factors (weights ∝ forecast / variance)", loc="left")
 ax.legend(ncol=2)
-P.save(fig, FIG / "04_factor_portfolios.png")
+P.save(fig, FIG / f"04_factor_portfolios{SFX}.png")
 print("done")
+
+# ------------------------------------------- is the CT2 gain significant? (DM test)
+rows = []
+for base in ["TS-CT ct1"] + list(pooled):
+    restricted = "TS-CT ct1+ct2" if base == "TS-CT ct1" else base + " +ct2"
+    for lab, dfx in (("1975-2024", oos), ("1975-1999", oos[oos.tdate.dt.year < 2000]),
+                     ("2000-2024", oos[oos.tdate.dt.year >= 2000]), ("post-publication", oos[oos.post_pub > 0])):
+        d = (dfx["y"] - dfx[restricted]) ** 2 - (dfx["y"] - dfx[base]) ** 2
+        dm = d.groupby(dfx["tdate"].to_numpy()).mean()
+        rows.append(dict(model=base, sample=lab, mean_loss_diff_x1e4=1e4 * dm.mean(), DM_t=E.nw_t(dm.to_numpy()),
+                         share_months_ct2_better=float((dm < 0).mean())))
+DM = pd.DataFrame(rows)
+DM.to_csv(TAB / f"factor_ct2_dm_tests{SFX}.csv", index=False)
+print(DM.pivot(index="model", columns="sample", values="DM_t").round(2).to_string())

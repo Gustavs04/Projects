@@ -17,7 +17,7 @@ tests against R6 (Diebold–Mariano on squared errors, IC and Sharpe-ratio
 differences), sub-periods and size groups.
 
 The pipeline in `scripts/06_wrds_stock_ladder.py` (and the Colab notebook)
-extends the ladder with the rungs of Table 3: sign-restricted least squares (R1s),
+extends the ladder with the rungs of @TAB:ladder: sign-restricted least squares (R1s),
 the theme-directional model (T), XGBoost counterparts (X5, X6), the three
 projections of R6 (P-cov, P-spr, P-mono), the R5/R6 blend, and the restriction test
 of Corollary 2 computed month by month; plus an exact monotonicity audit of every
@@ -27,7 +27,7 @@ exact WRDS schema; the real run needs WRDS access.
 
 ## 8.2 What the earlier run found, read through this paper
 
-Table 6 reproduces the preliminary validation-period results of the earlier
+@TAB:prelim reproduces the preliminary validation-period results of the earlier
 notebook ("fast" mode, five-year refits, published signs). They were not produced
 by this repository's code and are reported for interpretation only.
 
@@ -41,7 +41,7 @@ by this repository's code and are reported for interpretation only.
 | R6 free (Geertsema) | 0.126 | 4.25 | 1.80 |
 | R7c isotonic + NNLS join | 0.102 | 0.59 | 0.50 |
 
-: Table 6. Preliminary stock-level results, target months 1990–2010 (earlier notebook run; not reproduced here).
+: @TABCAP:prelim Preliminary stock-level results, target months 1990–2010 (earlier notebook run; not reproduced here).
 
 Each pattern has a counterpart in our results.
 
@@ -52,7 +52,7 @@ Each pattern has a counterpart in our results.
   published / pre-1990 / real-time signs) fits the same reading.
 * **R5 ≪ R6.** The partial restriction with interactions binds where correlated
   characteristics are used as hedges. In the JKP factors 36–38% of the
-  positive-premium factors have negative partial loadings (Table 1), close to the
+  positive-premium factors have negative partial loadings (@TAB:signs), close to the
   40% of fitted variation in which R6 moves against the sign and to the 40–51% of
   signs a ridge join reverses. Section 5.2 explains why the variance reduction that
   could compensate is small with 153 interacting characteristics, and the Monte

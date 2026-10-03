@@ -9,7 +9,7 @@ of B, $a/2-b$, is negative once $b>a/2$. We vary $b$ (the partial effect of B ra
 from +0.2 to −1.3), the training sample (20,000 or 300,000 observations) and the
 signal-to-noise ratio ($R^2$ of the truth 1% or 5%), and fit the free, additive,
 monotone, additive+monotone and theme-directional LightGBM models with identical
-fixed hyper-parameters (Figure 9; three replications per cell; test set 50,000).
+fixed hyper-parameters (@FIG:01_value_pair_sweep; three replications per cell; test set 50,000).
 
 ![$R^2$ against the true conditional mean as the partial effect of measure B turns negative. Left to right: little data and little signal → much data and more signal.](../outputs/figures/01_value_pair_sweep.png){width=100%}
 

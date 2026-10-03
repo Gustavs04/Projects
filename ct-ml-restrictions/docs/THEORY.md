@@ -136,6 +136,15 @@ $\mathbb E[G - D \mid f] \ge 0$.
 *Proof.* Algebra gives the identity; taking expectations replaces $r$ by $m$ and
 (3.1) gives the sign. $\square$
 
+**Remark (soft restrictions).** For $\alpha\in[0,1]$ the partial projection
+$g_\alpha=(1-\alpha)f+\alpha P_Cf$ also cannot hurt when $m\in C$: by convexity of
+the squared norm, $\lVert g_\alpha-m\rVert^2\le(1-\alpha)\lVert f-m\rVert^2+\alpha\lVert P_Cf-m\rVert^2\le\lVert f-m\rVert^2$.
+When the theory may be wrong, $\alpha$ can be chosen on a validation sample — a
+cheap version of the soft restrictions of Pettenuzzo et al. (2014) and of the
+bagged restrictions of Hillebrand, Lee and Medeiros. (The 50/50 blend of R5 and R6
+in the ladder is a different object: R5 is a separately fitted model, not the
+projection of R6.)
+
 Interpretation for the two CT restrictions:
 
 * CT2: $G-D = 2\,r_{t+1}\,|f_t|\,\mathbf 1\{f_t<0\}$. The restriction is rejected if

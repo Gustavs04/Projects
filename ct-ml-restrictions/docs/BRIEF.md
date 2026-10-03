@@ -1,0 +1,57 @@
+# One-page brief for the supervisor meeting
+
+**Question.** Can Campbell–Thompson's two restrictions (CT1: slope has the theory
+sign; CT2: forecast premium ≥ 0) be imposed on ML models with many interacting
+predictors (LightGBM/XGBoost), do they help, and is there a smarter way?
+
+**Answer in five lines.**
+
+1. Both CT restrictions are *projections onto convex cones*. If the truth satisfies
+   the restriction, projecting any forecast onto it lowers the squared error in
+   every period by at least the distance moved and cannot lower the correlation
+   with the truth (hence not the Sharpe ratio). The same inequality gives a test of
+   the restriction: realised gain − distance moved = 2 × the next-period return of
+   the theory portfolios the model bets against.
+2. In the cross-section CT1 = CT2: a univariate cross-sectional slope *is* a
+   long-short portfolio return. So "respect the sign of every anomaly" is 153
+   linear inequalities on the month's forecast vector — an NNLS projection that keeps
+   all interactions (P-cov / P-spr).
+3. Published signs are *marginal* (sorts); tree monotone constraints are *partial*
+   (ceteris paribus). In the JKP factors 50 of the 138 positive-premium factors get a
+   negative tangency weight, 53 a negative alpha against their own theme. That is why
+   R5 (monotone + interactions) loses to R6 while R3 ≈ R4 (additive). With many
+   interacting characteristics a partial constraint removes little variance (two
+   stocks are ordered in all of 20 characteristics with probability 5e-5) but adds bias.
+4. "Paths first, join later" with a sign-preserving joiner spans exactly the monotone
+   tree class (Prop. 3): any extra flexibility must break a partial sign. The way out
+   is to restrict marginal behaviour (projections) or theme directions (rung T).
+5. Portfolio non-negativity: theory signs premia, not weights. The CT-consistent
+   restriction is on implied premia in the Σ⁻¹ metric (Prop. 4); w ≥ 0 is a statistical
+   regulariser whose effect flips with the setup (helped here, hurt in the update).
+
+**Evidence produced (public JKP data + simulation).**
+
+| | result |
+|---|---|
+| CT on 153 JKP factor premia, 1975–2024 (capped VW) | R²_OS vs HA: 0.08% → 0.14% (CT1) → **0.42%** (CT1+CT2), CW t 2.3; 82% of factors positive. Equal-weighted factors: 0.8% with or without the restrictions |
+| CT2 in 8 multivariate models | VW: raises R²_OS of all 8, also post-publication; EW: helps the unrestricted models, *hurts* the monotone ones (CT2 test t ≈ −2.2 post-publication) — restrictions are substitutes; no single gain significant |
+| CT2 test, 1975–1999 vs 2000–2024 | negative early (premia sometimes negative), positive later |
+| Monotone (partial) constraints, factor timing | VW: help LightGBM, hurt XGBoost; EW: help every tree model |
+| Factor portfolio (153 factors, 1990–2024) | tangency 1.67; w ≥ 0 1.82; truncated μ 1.50; Σ⁻¹-projected μ 1.64; ridge SDF 1.92 |
+| Tree audit | LightGBM `advanced` (and sometimes `intermediate`) leak monotonicity with NaN; `basic`/XGBoost exact |
+| Monte Carlo (6 DGPs × right/wrong partial/marginal) | see paper §6 |
+
+**What needs WRDS (ready to run).** `notebooks/stock_ladder_wrds_colab.ipynb`: the
+ladder R1–R7 + T, X5/X6, P-cov/P-spr/P-mono, blend, restriction test, exact audit,
+`es` (early-stopping) benchmark, sign-source robustness, locked holdout.
+
+**Questions for the supervisor.**
+
+* Which sign does the theory paper mean for each characteristic — the sort or the
+  partial effect with controls? (`factor_details.xlsx` has a `controls` column.)
+* Should the paper target the stock-level ladder (needs the WRDS run) or the cleaner
+  factor-premium setting (all public), or both?
+* Sharpe-ratio angle: Prop. 4 / Corollary 1 tie restrictions to Sharpe ratios
+  directly — worth developing toward the Sharpe-ratio papers?
+* Soft versions (partial projections tuned on validation; Bayesian as in
+  Pettenuzzo–Timmermann–Valkanov) as the next step?

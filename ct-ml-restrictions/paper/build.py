@@ -1,5 +1,6 @@
-"""Build the paper: paper.md -> paper.html (MathML) -> paper.pdf (headless Chromium),
-plus paper.tex (for Overleaf) and paper.docx. The reference list is generated from
+"""Build the paper: src/*.md -> paper.md (assembled, numbered) -> paper.html (MathML)
+-> paper.pdf (headless Chromium), plus paper.tex (for Overleaf) and paper.docx.
+Edit the files in paper/src/, never paper.md (it is generated). The reference list is generated from
 docs/references.bib so the paper and the bibliography cannot drift apart.
 
     python paper/build.py
@@ -73,10 +74,44 @@ code{font-size:.88em} math{font-size:1.05em}
 """
 
 
+def assemble() -> str:
+    """Concatenate paper/src/*.md in name order (the front matter contains the
+    marker <!-- RESULTS-SECTIONS --> where the later parts go), number figures and
+    tables, and resolve the cross-reference labels:
+        @FIG:<figure file stem>  -> "Figure k"      (order of first appearance of the image)
+        @TABCAP:<key>            -> "Table k."      (caption of a table)
+        @TAB:<key>               -> "Table k"
+    """
+    parts = sorted((HERE / "src").glob("*.md"))
+    front = parts[0].read_text()
+    rest = "\n\n".join(p.read_text().strip() for p in parts[1:])
+    doc = front.replace("<!-- RESULTS-SECTIONS -->", rest) if "<!-- RESULTS-SECTIONS -->" in front else front + rest
+    figs = {}
+
+    def fig_caption(m):
+        cap, path = m.group(1), m.group(2)
+        stem = Path(path).stem
+        figs.setdefault(stem, len(figs) + 1)
+        return f"![Figure {figs[stem]}. {cap}]({path})"
+    doc = re.sub(r"!\[(.*?)\]\(([^)]+)\)", fig_caption, doc)
+    missing = set(re.findall(r"@FIG:([\w\-]+)", doc)) - set(figs)
+    if missing:
+        raise SystemExit(f"figure references without a figure: {missing}")
+    doc = re.sub(r"@FIG:([\w\-]+)", lambda m: f"Figure {figs[m.group(1)]}", doc)
+    tabs = {}
+    for k in re.findall(r"@TABCAP:(\w+)", doc):
+        tabs.setdefault(k, len(tabs) + 1)
+    missing = set(re.findall(r"@TAB:(\w+)", doc)) - set(tabs)
+    if missing:
+        raise SystemExit(f"table references without a table: {missing}")
+    doc = re.sub(r"@TABCAP:(\w+)", lambda m: f"Table {tabs[m.group(1)]}.", doc)
+    doc = re.sub(r"@TAB:(\w+)", lambda m: f"Table {tabs[m.group(1)]}", doc)
+    return doc
+
+
 def build():
-    md = (HERE / "paper.md").read_text()
-    full = md.rstrip() + "\n\n" + references_md()
-    (HERE / "paper_full.md").write_text(full)
+    full = assemble().rstrip() + "\n\n" + references_md()
+    (HERE / "paper.md").write_text(full)
     css = HERE / "paper.css"
     css.write_text(CSS)
     os.chdir(HERE)

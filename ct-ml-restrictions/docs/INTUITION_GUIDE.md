@@ -163,8 +163,27 @@ Theory says each signed factor has a positive **premium** μ_j. It does not say 
 factor gets a positive **tangency weight** — weights are Σ⁻¹μ, a multiple-regression
 object that can be negative for a good factor used as a hedge (two factors with
 premia 0.5 and 0.3, correlation 0.9: weights 0.61 and −0.39). So the CT-faithful
-restriction is "premium forecast ≥ 0", not "weight ≥ 0". Experiment 5 compares the
-two on the JKP factors.
+restriction is "premium forecast ≥ 0", not "weight ≥ 0".
+
+**But in which sense of "closest"?** A tangency portfolio's Sharpe ratio measures
+how well the estimated premia line up with the true ones *after weighting by Σ⁻¹*
+(correlated factors count together). Truncating each estimated premium at zero
+separately is "closest" in the ordinary sense, not in that one, and carries no
+guarantee. The right projection keeps the portfolio's *implied* premia Σw
+non-negative (Proposition 4). On the JKP factors (experiment 5, 1990–2024):
+
+| portfolio | Sharpe |
+|---|---|
+| unrestricted tangency | 1.67 |
+| weights ≥ 0 | **1.82** (helps here — acts like covariance shrinkage, Jagannathan–Ma) |
+| premia truncated one by one | 1.50 (hurts, t = −2.4) |
+| premia ≥ 0 in the Σ⁻¹ metric | 1.64 (neutral; helps with noisy timing forecasts) |
+| ridge-shrunk SDF ("Sharpe ratios can't be huge") | **1.92** |
+
+Lesson: in a 153-factor portfolio the big problem is estimation error, and the
+"wrong" restriction (w ≥ 0) can help for statistical reasons — which is why it
+helped here and hurt in the earlier run. That fragility is itself evidence that it
+is not an economic restriction.
 
 ## 9. R² and Sharpe ratios
 

@@ -12,6 +12,10 @@ Rungs fitted on a training window (names are stable keys in every output):
   T   theme-dir         LightGBM on theme coordinates, monotone in theme scores only
                         (directional: the theme's claim; hedges inside a theme allowed)
   X5/X6                 XGBoost monotone / free (library cross-check of R5/R6)
+  R5c mono-controls     monotone only in characteristics whose original evidence
+                        controlled for other characteristics (JKP `controls` == 2;
+                        reading of that undocumented column to be verified); the
+                        partial sign is imposed only where the theory claim is partial
 Post-processing of a base forecast, month by month (no re-fitting):
   P-cov   projection on {forecast covariance with every oriented characteristic >= 0}
   P-spr   projection on {forecast tercile spread of every oriented characteristic >= 0}
@@ -53,7 +57,8 @@ def _impute(X, how):
 
 
 def fit_predict(Xtr, ytr, ttr, Xte, s, themes, rungs=None, lgb_base=None, xgb_base=None,
-                val_frac=0.2, early_stopping=50, mono_method="basic", impute="all", log=None):
+                val_frac=0.2, early_stopping=50, mono_method="basic", impute="all", log=None,
+                s_partial=None):
     """Fit every requested rung on (Xtr, ytr) and predict Xte.
 
     ttr: month index of each training row (sorted ascending); the last `val_frac`
@@ -140,6 +145,9 @@ def fit_predict(Xtr, ytr, ttr, Xte, s, themes, rungs=None, lgb_base=None, xgb_ba
             prm = TR.lgbm_params(kind, s, lgb_base, mono_method)
             A_tr, A_te = (Xtr_c, Xte_c) if "mono" in kind else (Xtr_i, Xte_i)
             lgb_fit(r, prm, A_tr, A_te)
+    if "R5c mono-controls" in rungs and s_partial is not None:
+        lgb_fit("R5c mono-controls", TR.lgbm_params("mono", np.asarray(s_partial).astype(int), lgb_base, mono_method),
+                Xtr_c, Xte_c)
     if "T theme-dir" in rungs:
         Ztr, mono, _ = RS.theme_coordinates(Xtr_c, s, themes)
         Zte, _, _ = RS.theme_coordinates(Xte_c, s, themes)

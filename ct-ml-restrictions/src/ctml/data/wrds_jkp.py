@@ -114,7 +114,8 @@ def sign_table(X, y, tm, chars, valid_start: str, ch: int = 200_000) -> pd.DataF
         cnt += M.sum(0)
     ins = np.where(cnt >= 5000, np.sign(num), 0).astype(int)
     return pd.DataFrame({"jkp": meta["direction"].astype(int).to_numpy(), "insample": ins,
-                         "pub_year": meta["pub_year"].to_numpy(), "theme": meta["theme"].to_numpy()}, index=chars)
+                         "pub_year": meta["pub_year"].to_numpy(), "theme": meta["theme"].to_numpy(),
+                         "controls": meta["controls"].to_numpy()}, index=chars)
 
 
 def sign_vector(S: pd.DataFrame, source: str, anchor) -> np.ndarray:

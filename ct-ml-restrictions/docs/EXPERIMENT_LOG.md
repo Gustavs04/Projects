@@ -103,6 +103,15 @@ recorded so it is not repeated.
   portfolio weighted by historical averages over variance — positive R² did not
   translate into a better multi-factor portfolio (see paper §5).
 
+* **Robustness that changed conclusions — equal-weighted factors.** Rerun with EW
+  factor returns: unrestricted CT regressions reach R² 0.8% and CT1/CT2 add
+  nothing; monotone constraints help every tree model; CT2 helps the unrestricted
+  models but *hurts* the monotone ones (CT2 test t = −2.4 / −2.1 post-publication).
+  The paper's claims were narrowed accordingly ("restrictions are substitutes").
+* Significance: Diebold–Mariano tests of each CT2 gain are individually
+  insignificant (t between −1.4 and +0.1); the evidence is the consistency across
+  models plus the theory.
+
 ## 7. Experiment 5 — non-negativity in the factor portfolio
 
 * First version used SLSQP for the long-only tangency portfolio: ~0.4 s per solve,
