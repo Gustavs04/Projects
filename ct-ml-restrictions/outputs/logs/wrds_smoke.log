@@ -1,0 +1,43 @@
+synthetic JKP-schema panel: 492 months x 400 stocks x 18 characteristics -> /home/user/Projects/ct-ml-restrictions/outputs/wrds_smoke_data
+dev     :    172,400 rows  target months 1975-02 .. 2010-12
+holdout :     24,400 rows  LOCKED (target months >= 2011-01)
+18 characteristics ranked within month
+[run smoke] 18 characteristics, 5 refits, rungs: R1 ridge, R1s sign-LS, R2 CT-comb, R3 additive, R4 additive+mono, R5 mono, R6 free, R7a iso+EW, R7b iso+ridge, R7c iso+NNLS, T theme-dir, X5 xgb-mono, X6 xgb-free
+  1990-01  train    71,600  test   24,000  (6s)  R3:1s R4:1s R5:1s R6:1s T:1s X5:1s X6:1s
+  1995-01  train    95,600  test   24,000  (7s)  R3:1s R4:1s R5:1s R6:1s T:1s X5:1s X6:1s
+  2000-01  train   119,600  test   24,000  (9s)  R3:1s R4:1s R5:1s R6:1s T:1s X5:1s X6:1s
+  2005-01  train   143,600  test   24,000  (10s)  R3:1s R4:1s R5:1s R6:1s T:2s X5:1s X6:1s
+  2010-01  train   167,600  test    4,800  (11s)  R3:1s R4:1s R5:1s R6:1s T:2s X5:1s X6:1s
+projection  months  mean_violated  mean_dist2_rel  mean_G_minus_D      t  share_months_binding
+     P-cov     252        0.00000          0.0000         0.00000    NaN                   0.0
+     P-spr     252        0.00000          0.0000         0.00000    NaN                   0.0
+    P-mono     252        5.34921          0.0059         0.00003 0.9268                   1.0
+                   R2_xs      IC     IC_t   SR_ew   SR_vw  turnover  FL_SR_bound  SR_ew_net10bp  SR_ew_net20bp     dIC    dIC_t     DM_t  dSR_ew  dSR_ew_t
+model                                                                                                                                                     
+R1 ridge          0.0090  0.0939  27.0908  5.4809  2.1418    0.3291       6.5070         5.3069         5.1324  0.0163   8.7358 -11.1254  0.9055    2.5497
+R1s sign-LS       0.0090  0.0939  27.0824  5.4914  2.1464    0.3290       6.5069         5.3171         5.1424  0.0163   8.7374 -11.1259  0.9159    2.5898
+R2 CT-comb        0.0032  0.0938  26.5617  5.5410  2.1861    0.3211       6.4959         5.3746         5.2078  0.0161   8.7076   1.0192  0.9656    2.8846
+R7a iso+EW        0.0034  0.0935  26.5805  5.7007  1.9976    0.3292       6.4765         5.5189         5.3366  0.0158   8.9959   0.8488  1.1257    3.4908
+R7b iso+ridge     0.0089  0.0936  26.8791  5.1955  2.0446    0.3367       6.4860         5.0220         4.8481  0.0160   8.9743 -11.2248  0.6194    1.9920
+R7c iso+NNLS      0.0088  0.0936  26.8688  5.2069  2.0895    0.3383       6.4869         5.0337         4.8602  0.0160   8.9547 -10.9144  0.6308    1.9504
+R3 additive       0.0065  0.0818  23.5694  5.3735  1.8512    0.5566       5.6677         5.0525         4.7308  0.0042   1.9896  -4.9651  0.7978    2.3857
+R4 additive+mono  0.0088  0.0928  26.1019  5.3890  1.9383    0.3487       6.4301         5.2042         5.0192  0.0152   8.3783 -11.0311  0.8134    2.5462
+R5 mono           0.0070  0.0905  27.5635  5.3297  2.0118    0.3872       6.2680         5.1247         4.9195  0.0128   7.7466  -6.2983  0.7539    1.9394
+R6 free           0.0039  0.0776  24.3459  4.5773  2.1143    0.5619       5.3790         4.2646         3.9522     NaN      NaN      NaN     NaN       NaN
+T theme-dir       0.0049  0.0817  27.1481  4.6382  1.8002    0.4879       5.6583         4.3813         4.1239  0.0040   1.9699  -1.8363  0.0610    0.1908
+X5 xgb-mono       0.0077  0.0913  26.9057  5.5313  2.1782    0.3803       6.3241         5.3236         5.1156  0.0136   7.8219  -8.3105  0.9560    2.8473
+X6 xgb-free       0.0061  0.0837  26.5099  4.7681  1.9820    0.4648       5.7998         4.5131         4.2579  0.0061   3.7206  -5.4475  0.1912    0.6199
+P-cov(R6)         0.0039  0.0776  24.3459  4.5773  2.1143    0.5619       5.3790         4.2646         3.9522  0.0000      NaN      NaN  0.0000    0.0000
+P-spr(R6)         0.0039  0.0776  24.3459  4.5773  2.1143    0.5619       5.3790         4.2646         3.9522  0.0000      NaN      NaN  0.0000    0.0000
+P-mono(R6)        0.0041  0.0783  24.3297  4.5331  2.0496    0.5626       5.4216         4.2251         3.9172  0.0006   2.0940  -2.3762 -0.0443   -0.4638
+B blend           0.0067  0.0870  26.3856  5.4027  2.1093    0.4357       6.0305         5.1478         4.8927  0.0094  11.9362 -11.0265  0.8270    2.5835
+  R4 additive+mono   fitted in 1s; worst wrong-way step 0.00e+00; mean share against sign 0.000
+  R5 mono            fitted in 1s; worst wrong-way step 0.00e+00; mean share against sign 0.000
+  R6 free            fitted in 1s; worst wrong-way step 1.08e-01; mean share against sign 0.404
+theme
+investment    0.378
+low_risk      0.401
+momentum      0.410
+quality       0.398
+size          0.366
+value         0.469

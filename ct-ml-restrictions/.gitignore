@@ -6,3 +6,5 @@ __pycache__/
 .ipynb_checkpoints/
 *.egg-info/
 outputs/cache/
+outputs/wrds_smoke_data/
+outputs/wrds/

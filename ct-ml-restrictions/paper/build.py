@@ -1,0 +1,108 @@
+"""Build the paper: paper.md -> paper.html (MathML) -> paper.pdf (headless Chromium),
+plus paper.tex (for Overleaf) and paper.docx. The reference list is generated from
+docs/references.bib so the paper and the bibliography cannot drift apart.
+
+    python paper/build.py
+Requires: pypandoc_binary (bundles pandoc), playwright (uses the system Chromium).
+"""
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+import pypandoc
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+
+
+def bib_entries(path):
+    txt = Path(path).read_text()
+    out = []
+    for m in re.finditer(r"@(\w+)\{([^,]+),(.*?)\n\}", txt, flags=re.S):
+        kind, key, body = m.groups()
+        f = dict(re.findall(r"(\w+)\s*=\s*\{(.*?)\}(?:,|\s*$)", body, flags=re.S))
+        out.append((kind.lower(), key, {k.lower(): " ".join(v.split()) for k, v in f.items()}))
+    return out
+
+
+def fmt_authors(a):
+    names = [n.strip() for n in a.split(" and ")]
+    return ", ".join(names[:-1]) + (", and " if len(names) > 2 else " and ") + names[-1] if len(names) > 1 else names[0]
+
+
+def references_md():
+    lines = ["# References", ""]
+    ents = sorted(bib_entries(ROOT / "docs" / "references.bib"),
+                  key=lambda e: (e[2].get("author", "").split(",")[0], e[2].get("year", "")))
+    for kind, key, f in ents:
+        a, y, t = fmt_authors(f.get("author", "")), f.get("year", ""), f.get("title", "").replace("\\&", "&")
+        if kind == "article":
+            vol = f.get("volume", "")
+            num = f"({f['number']})" if f.get("number") else ""
+            pg = f", {f['pages'].replace('--', '–')}" if f.get("pages") else ""
+            s = f"{a} ({y}). {t}. *{f.get('journal', '')}* {vol}{num}{pg}."
+        elif kind in ("inproceedings", "incollection"):
+            s = f"{a} ({y}). {t}. In *{f.get('booktitle', '')}*" + (f", pp. {f['pages'].replace('--', '–')}" if f.get("pages") else "") + "."
+        elif kind == "book":
+            s = f"{a} ({y}). *{t}*" + (f", {f['edition']}nd ed." if f.get("edition") == "2" else "") + f" {f.get('publisher', '')}."
+        else:
+            s = f"{a} ({y}). {t}. {f.get('howpublished', f.get('institution', ''))} {f.get('note', '')}".strip() + "."
+        if "to verify" in f.get("note", ""):
+            s += " †"
+        lines.append(f"- {s}")
+    lines += ["", "† Reference details to be verified before submission.", ""]
+    return "\n".join(lines)
+
+
+CSS = """
+body{font-family:'DejaVu Serif',Georgia,serif;max-width:46em;margin:2.5em auto;padding:0 1em;color:#111;
+     line-height:1.45;font-size:11pt;background:#fff}
+h1{font-size:1.35em;margin-top:1.8em} h2{font-size:1.12em;margin-top:1.4em} h3{font-size:1em}
+header h1.title{font-size:1.7em;text-align:center;margin-bottom:.2em} p.subtitle{text-align:center;font-style:italic}
+p.author,p.date{text-align:center;margin:.2em}
+div.abstract{margin:1.5em 2em;font-size:.95em} div.abstract-title{font-weight:bold;text-align:center}
+figure{margin:1.2em auto;text-align:center;page-break-inside:avoid} figure img{max-width:100%}
+figcaption{font-size:.88em;color:#333;margin-top:.4em;text-align:left}
+table{border-collapse:collapse;margin:1em auto;font-size:.85em;page-break-inside:avoid}
+th,td{border-top:1px solid #ccc;padding:.25em .6em;text-align:left} thead th{border-bottom:1.5px solid #333}
+caption{caption-side:bottom;font-size:.88em;color:#333;padding-top:.4em;text-align:left}
+code{font-size:.88em} math{font-size:1.05em}
+@page{size:A4;margin:2cm}
+"""
+
+
+def build():
+    md = (HERE / "paper.md").read_text()
+    full = md.rstrip() + "\n\n" + references_md()
+    (HERE / "paper_full.md").write_text(full)
+    css = HERE / "paper.css"
+    css.write_text(CSS)
+    os.chdir(HERE)
+    pypandoc.convert_text(full, "html5", format="markdown", outputfile=str(HERE / "paper.html"),
+                          extra_args=["--standalone", "--mathml", f"--css={css.name}", "--embed-resources",
+                                      "--resource-path=.:..", "--number-sections=false"])
+    pypandoc.convert_text(full, "latex", format="markdown", outputfile=str(HERE / "paper.tex"),
+                          extra_args=["--standalone", "--resource-path=.:.."])
+    pypandoc.convert_text(full, "docx", format="markdown", outputfile=str(HERE / "paper.docx"),
+                          extra_args=["--resource-path=.:.."])
+    from playwright.sync_api import sync_playwright
+    exe = None
+    for cand in ("/opt/pw-browsers/chromium-1194/chrome-linux/chrome", "/opt/pw-browsers/chromium"):
+        if Path(cand).exists() and Path(cand).is_file():
+            exe = cand
+            break
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
+        pg = b.new_page()
+        pg.goto((HERE / "paper.html").as_uri())
+        pg.wait_for_timeout(500)
+        pg.pdf(path=str(HERE / "paper.pdf"), format="A4", print_background=True,
+               margin=dict(top="18mm", bottom="18mm", left="16mm", right="16mm"))
+        b.close()
+    print("built:", ", ".join(str(HERE / f) for f in ("paper.html", "paper.pdf", "paper.tex", "paper.docx")))
+
+
+if __name__ == "__main__":
+    build()

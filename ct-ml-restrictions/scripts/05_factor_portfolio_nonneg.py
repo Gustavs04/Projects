@@ -23,11 +23,11 @@ import warnings
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize
 from sklearn.covariance import LedoitWolf
 
 from ctml import evaluation as E
 from ctml import plotting as P
+from ctml import restrictions as RS
 from ctml.config import CACHE, FIG, TAB, ensure_dirs
 from ctml.data import public_jkp as J
 
@@ -51,17 +51,13 @@ if fo.exists():
 
 
 def tangency_nonneg(mu, S):
-    """max mu'w / sqrt(w'Sw) s.t. w >= 0  <=>  min w'Sw s.t. mu'w = 1, w >= 0."""
-    n = len(mu)
-    if np.all(mu <= 0):
-        return np.zeros(n)
-    w0 = np.where(mu > 0, mu, 0)
-    w0 = w0 / (mu @ w0)
-    res = minimize(lambda w: w @ S @ w, w0, jac=lambda w: 2 * S @ w, method="SLSQP",
-                   bounds=[(0, None)] * n, constraints=[{"type": "eq", "fun": lambda w: mu @ w - 1,
-                                                         "jac": lambda w: mu}],
-                   options={"maxiter": 500, "ftol": 1e-12})
-    return np.maximum(res.x, 0)
+    """Long-only maximum-Sharpe portfolio (exact NNLS; see restrictions.tangency_long_only)."""
+    return RS.tangency_long_only(mu, S)
+
+
+def premia_nonneg_mahalanobis(mu, S):
+    """CT2 in the S^-1 metric (see restrictions.tangency_premia_nonneg)."""
+    return RS.tangency_premia_nonneg(mu, S)[0]
 
 
 def unit_gross(w):
@@ -88,6 +84,7 @@ for i, d in enumerate(dates):
     W["tangency"] = unit_gross(Si @ mu)
     W["W+ (w>=0)"] = unit_gross(tangency_nonneg(mu, S))
     W["M+ (mu>=0)"] = unit_gross(Si @ np.maximum(mu, 0))
+    W["MΣ+ (Σw>=0)"] = unit_gross(premia_nonneg_mahalanobis(mu, S))
     tr = np.trace(S) / len(mu)
     for lam in (0.1, 1.0):
         W[f"ridge-SDF λ={lam}"] = unit_gross(np.linalg.solve(S + lam * tr * np.eye(len(mu)), mu))
@@ -100,6 +97,7 @@ for i, d in enumerate(dates):
                     f = np.where(np.isnan(f), mu, f)
                     W[f"timing {m}"] = unit_gross(Si @ f)
                     W[f"timing {m} M+"] = unit_gross(Si @ np.maximum(f, 0))
+                    W[f"timing {m} MΣ+"] = unit_gross(premia_nonneg_mahalanobis(f, S))
                     W[f"timing {m} W+"] = unit_gross(tangency_nonneg(f, S))
     for k, w in W.items():
         out[k] = float(w @ r)
@@ -134,6 +132,11 @@ for lab, sl in (("1990-2007", slice("1990", "2007")), ("2008-2024", slice("2008"
         sub.append(dict(period=lab, portfolio=c, SR=E.sharpe(R.loc[sl, c])))
 pd.DataFrame(sub).pivot(index="portfolio", columns="period", values="SR").to_csv(TAB / "factor_portfolio_nonneg_sub.csv")
 
+# sanity: the Mahalanobis projection is the closest non-negative premium vector
+_mu, _S = np.array([0.5, -0.1, 0.3]), np.array([[1, .5, .2], [.5, 1, .4], [.2, .4, 1]])
+_w = premia_nonneg_mahalanobis(_mu, _S)
+assert np.all(_S @ _w >= -1e-12)
+
 # the two-factor example from the research update
 mu2, S2 = np.array([0.5, 0.3]), np.array([[1, 0.9], [0.9, 1]])
 w2 = unit_gross(np.linalg.solve(S2, mu2))
@@ -141,15 +144,17 @@ sr2 = np.sqrt(mu2 @ np.linalg.solve(S2, mu2))
 print(f"two-factor example: tangency weights {w2.round(3)}, SR {sr2:.3f}; w>=0 -> SR {mu2[0]:.3f}")
 
 fig, ax = P.plt.subplots(figsize=(7.5, 4.2))
-keep = [c for c in ["1/N", "GMV", "tangency", "W+ (w>=0)", "M+ (mu>=0)", "ridge-SDF λ=0.1", "ridge-SDF λ=1.0",
-                    "timing TS-CT raw", "timing TS-CT raw M+", "timing TS-CT raw W+"] if c in cols]
+keep = [c for c in ["1/N", "GMV", "tangency", "W+ (w>=0)", "M+ (mu>=0)", "MΣ+ (Σw>=0)", "ridge-SDF λ=0.1",
+                    "ridge-SDF λ=1.0", "timing TS-CT ct1", "timing TS-CT ct1 M+", "timing TS-CT ct1 MΣ+",
+                    "timing TS-CT ct1 W+"] if c in cols]
 v = res.set_index("portfolio").loc[keep, "SR"]
-colors = [P.SERIES[1] if "W+" in k else (P.SERIES[2] if "M+" in k else P.SERIES[0]) for k in keep]
+colors = [P.SERIES[1] if "W+" in k else (P.SERIES[2] if "Σ+" in k else (P.SERIES[3] if "M+" in k else
+          (P.SERIES[6] if "ridge" in k else P.SERIES[0]))) for k in keep]
 ax.barh(range(len(keep))[::-1], v.values, color=colors, height=0.6)
 ax.set_yticks(range(len(keep))[::-1], keep)
 for i, x in enumerate(v.values):
     ax.text(x + 0.03, len(keep) - 1 - i, f"{x:.2f}", va="center", fontsize=7.5, color=P.INK2)
 ax.set_xlabel("annualised out-of-sample Sharpe ratio, 1990-2024")
-ax.set_title(f"{len(full)} JKP factors: restrict the weights (orange) or the forecasts (green)?", loc="left",
-             fontsize=9.5)
+ax.set_title(f"{len(full)} JKP factors: restrict weights (orange), premia coordinate-wise (yellow),\n"
+             "implied premia in the Σ⁻¹ metric (green), or shrink the SDF (violet)?", loc="left", fontsize=9.5)
 P.save(fig, FIG / "05_factor_portfolio_nonneg.png")

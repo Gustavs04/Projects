@@ -227,3 +227,52 @@ by_theme = MP.assign(neg_w=(MP.tangency_w < 0) & pos, neg_a=(MP.alpha_in_theme <
     ["neg_w", "neg_a"]].mean()
 by_theme.to_csv(TAB / "jkp_marginal_vs_partial_by_theme.csv")
 print(by_theme.round(2).to_string())
+
+# ---------------------------------------- (g) how a monotone split constrains a tree
+fig, ax = plt.subplots(figsize=(11, 5.2))
+ax.axis("off")
+ax.set_xlim(0, 11)
+ax.set_ylim(-0.6, 5.4)
+
+
+def node(x, y, txt, ec=P.AXIS, fc="#ffffff", w=2.1, h=0.62, fs=8.5):
+    ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.03,rounding_size=0.08",
+                                fc=fc, ec=ec, lw=1.2))
+    ax.text(x, y, txt, ha="center", va="center", fontsize=fs, color=P.INK)
+
+
+def edge(a, b, lab=None):
+    ax.plot([a[0], b[0]], [a[1] - 0.31, b[1] + 0.31], color=P.AXIS, lw=1.1)
+    if lab:
+        ax.text((a[0] + b[0]) / 2 + (0.12 if b[0] > a[0] else -0.12), (a[1] + b[1]) / 2, lab, fontsize=8,
+                color=P.INK2, ha="left" if b[0] > a[0] else "right")
+
+
+node(5.5, 4.8, "value ≤ 0.5 ?   (constraint: +)", ec=P.SERIES[1], w=3.2)
+node(2.8, 3.4, "left child  w_L = −0.10", fc="#eef5fd")
+node(8.2, 3.4, "right child  w_R = +0.12", fc="#fdf0ea")
+edge((5.5, 4.8), (2.8, 3.4))
+edge((5.5, 4.8), (8.2, 3.4))
+ax.text(2.8, 3.85, "yes (cheap side)", ha="center", fontsize=8, color=P.INK2)
+ax.text(8.2, 3.85, "no (value side)", ha="center", fontsize=8, color=P.INK2)
+ax.text(5.5, 3.25, "admissible only if w_L ≤ w_R\nmidpoint m = (w_L + w_R)/2 = +0.01", ha="center", fontsize=8.5,
+        color=P.INK2)
+node(2.8, 2.6, "every leaf below: ≤ m (cap)", fc="#cde2fb", w=2.6)
+node(8.2, 2.6, "every leaf below: ≥ m (floor)", fc="#f6c9c8", w=2.6)
+node(1.6, 1.2, "size ≤ 0.3 ?", w=1.5)
+node(4.0, 1.2, "leaf −0.20", w=1.5)
+node(7.0, 1.2, "momentum ≤ 0.6 ?", w=1.9)
+node(9.4, 1.2, "leaf +0.30", w=1.5)
+edge((2.8, 2.6), (1.6, 1.2))
+edge((2.8, 2.6), (4.0, 1.2))
+edge((8.2, 2.6), (7.0, 1.2))
+edge((8.2, 2.6), (9.4, 1.2))
+ax.text(1.6, 0.3, "a later split on another\ncharacteristic may want +0.05\nhere: clipped to m = +0.01",
+        ha="center", fontsize=7.8, color=P.INK2)
+ax.text(7.0, 0.3, "a later split may want −0.04:\nclipped up to m = +0.01", ha="center", fontsize=7.8, color=P.INK2)
+ax.text(0.05, 5.3, "How a monotone constraint propagates (XGBoost; LightGBM 'basic'): the order set by a split on value "
+        "can never be undone further down", fontsize=9.5, color=P.INK, weight="bold")
+ax.text(0.05, -0.45, "Every tree is monotone in value, so the boosted sum is too. 'intermediate'/'advanced' (LightGBM) replace "
+        "the midpoint by tighter data-dependent bounds - less restrictive, but they leak with missing values (Table 2).",
+        fontsize=8, color=P.INK2)
+P.save(fig, FIG / "02_monotone_split_mechanics.png")

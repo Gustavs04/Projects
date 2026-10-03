@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import os
 import time
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -87,8 +88,10 @@ def fit_predict(Xtr, ytr, ttr, Xte, s, themes, rungs=None, lgb_base=None, xgb_ba
         t0 = time.time()
         mdl = lgb.LGBMRegressor(**prm)
         if val_idx is not None:
-            mdl.fit(A_tr[fit_idx], ytr[fit_idx], eval_set=[(A_tr[val_idx], ytr[val_idx])],
-                    callbacks=[lgb.early_stopping(early_stopping, verbose=False)])
+            with warnings.catch_warnings():          # eval_set is deprecated in LightGBM >= 4.6
+                warnings.simplefilter("ignore")
+                mdl.fit(A_tr[fit_idx], ytr[fit_idx], eval_set=[(A_tr[val_idx], ytr[val_idx])],
+                        callbacks=[lgb.early_stopping(early_stopping, verbose=False)])
             info.setdefault("best_iter", {})[name] = int(mdl.best_iteration_ or prm["n_estimators"])
         else:
             mdl.fit(A_tr, ytr)

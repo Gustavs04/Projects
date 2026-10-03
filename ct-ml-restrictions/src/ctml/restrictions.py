@@ -297,3 +297,37 @@ def restriction_test_terms(r: np.ndarray, f: np.ndarray, g: np.ndarray,
     G = float(np.sum(w * ((r - f) ** 2 - (r - g) ** 2)))
     D = float(np.sum(w * (f - g) ** 2))
     return G, D
+
+
+# ------------------------------------------------------- portfolio restrictions
+
+
+def tangency_long_only(mu: np.ndarray, S: np.ndarray) -> np.ndarray:
+    """Maximum-Sharpe portfolio with w >= 0 (up to scale), exactly, as NNLS.
+
+    The KKT conditions of  min w'Sw s.t. mu'w = 1, w >= 0  and of the long-only
+    mean-variance problem  min_{w>=0} w'Sw - 2 mu'w  coincide up to scale, and the
+    latter is  min_{w>=0} ||L'w - L^-1 mu||^2  with S = LL'."""
+    mu = np.asarray(mu, float)
+    if np.all(mu <= 0):
+        return np.zeros(len(mu))
+    L = np.linalg.cholesky(S)
+    w, _ = nnls(L.T, np.linalg.solve(L, mu))
+    return w
+
+
+def tangency_premia_nonneg(mu: np.ndarray, S: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """CT2 for a mean-variance investor in the metric that governs the Sharpe ratio.
+
+    m* = argmin_{m >= 0} (m - mu)' S^-1 (m - mu),  w = S^-1 m*.
+    With the true premia mu0 and covariance S, the tangency portfolio built from an
+    estimate m has Sharpe ratio ||mu0||_{S^-1} cos_{S^-1}(m, mu0), so Corollary 1
+    applies to a cone projection in the S^-1 inner product: if mu0 >= 0, this
+    projection cannot lower the (population) Sharpe ratio. Coordinate-wise
+    truncation max(mu, 0) is the Euclidean projection and has no such guarantee.
+    Substituting m = S w: mean-variance subject to non-negative *implied* premia
+    (S w >= 0), not non-negative weights. Returns (w, m*)."""
+    L = np.linalg.cholesky(S)
+    Li = np.linalg.solve(L, np.eye(len(mu)))
+    m, _ = nnls(Li, Li @ np.asarray(mu, float))
+    return np.linalg.solve(S, m), m

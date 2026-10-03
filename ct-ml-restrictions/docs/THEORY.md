@@ -328,12 +328,37 @@ nothing about tangency weights $w\propto\Sigma^{-1}\mu$, which are partial
 therefore *not* implied by theory: it rules out hedges between correlated factors
 (two factors with $\mu=(0.5,0.3)$, unit volatilities and correlation 0.9 have
 tangency weights $(0.61,-0.39)$ at unit gross and Sharpe ratio 0.61; with $w\ge0$
-the Sharpe ratio falls to 0.50). The faithful translation of CT2 is
-$\hat\mu_j\ge 0$, after which weights are unrestricted. The weight constraint can
-still *help* out of sample for a different reason — it acts like shrinkage of the
-covariance matrix (Jagannathan and Ma, 2003) — so whether W+ beats the
-unconstrained tangency portfolio is an empirical question about estimation error,
-not a test of theory (experiment 5).
+the Sharpe ratio falls to 0.50). The faithful translation of CT2 is a
+restriction on the premia, $\mu\ge 0$, after which weights are unrestricted. The
+weight constraint can still *help* out of sample for a different reason — it acts
+like shrinkage of the covariance matrix (Jagannathan and Ma, 2003) — so whether W+
+beats the unconstrained tangency portfolio is an empirical question about
+estimation error, not a test of theory (experiment 5).
+
+**In which metric?** With true premia $\mu_0$ and covariance $\Sigma$, the tangency
+portfolio built from a premium estimate $m$, $w=\Sigma^{-1}m$, has Sharpe ratio
+
+$$
+SR(m)=\frac{\mu_0'\Sigma^{-1}m}{\sqrt{m'\Sigma^{-1}m}}=\lVert\mu_0\rVert_{\Sigma^{-1}}\cos_{\Sigma^{-1}}(m,\mu_0).
+$$
+
+**Proposition 4.** Let $\hat\mu$ be any premium estimate with
+$\langle\hat\mu,\mu_0\rangle_{\Sigma^{-1}}>0$ and
+$m^\star=\arg\min_{m\ge0}(m-\hat\mu)'\Sigma^{-1}(m-\hat\mu)$. If $\mu_0\ge0$ then
+$SR(m^\star)\ge SR(\hat\mu)$. Substituting $m=\Sigma w$, the problem is mean–variance
+subject to non-negative *implied* premia $\Sigma w\ge0$ (reverse optimisation),
+not to non-negative weights.
+
+*Proof.* Corollary 1 in the Hilbert space $(\mathbb R^n,\langle\cdot,\cdot\rangle_{\Sigma^{-1}})$
+with the cone $\{m\ge0\}$. $\square$
+
+Coordinate-wise truncation $\max(\hat\mu,0)$ is the *Euclidean* projection and has
+no such guarantee: in 1,947 random draws with $\mu_0\ge0$ ($n=10$) it lowered the
+population Sharpe ratio in 2.0% of cases (average gain +0.26), the $\Sigma^{-1}$
+projection in none (average gain +0.22) — a worst-case guarantee rather than a
+better average. On the JKP factors the difference is large (experiment 5).
+Implemented in `restrictions.tangency_premia_nonneg`; the long-only tangency
+portfolio is computed exactly as an NNLS problem in `tangency_long_only`.
 
 ---
 
@@ -347,4 +372,5 @@ not a test of theory (experiment 5).
 | theme-directional (T) | yes | theme composites help, holding within-theme spreads fixed | moderate | cross-theme interactions | `theme_coordinates` |
 | marginal cov / spread (P) | yes | univariate sorts have the theory sign | small ($\le p$ directions) | weak premia correlated with strong ones (weak size) | `project_cone` |
 | monotone sorts (P-mono) | yes | univariate sorts are monotone | small–moderate | non-monotone sorts | `project_marginal_monotone` |
-| $w\ge0$ in the tangency portfolio | yes (in weights) | never implied by theory | covariance shrinkage | hedges | experiment 5 |
+| $w\ge0$ in the tangency portfolio | yes (in weights) | never implied by theory | covariance shrinkage | hedges | `tangency_long_only` |
+| premia $\ge0$ in the $\Sigma^{-1}$ metric (Prop. 4) | yes | all premia non-negative | small | negative premia | `tangency_premia_nonneg` |

@@ -103,7 +103,39 @@ recorded so it is not repeated.
   portfolio weighted by historical averages over variance — positive R² did not
   translate into a better multi-factor portfolio (see paper §5).
 
-## 7. Open items / not done
+## 7. Experiment 5 — non-negativity in the factor portfolio
+
+* First version used SLSQP for the long-only tangency portfolio: ~0.4 s per solve,
+  far too slow for 420 months × several variants (the job ran > 45 minutes).
+  **Fixed** with an exact NNLS formulation (KKT conditions of the long-only
+  maximum-Sharpe and long-only mean-variance problems coincide up to scale);
+  verified against SLSQP (same Sharpe ratio, weights equal to 1e-6, ~300× faster).
+* **Surprise 1:** with 153 factors, expanding windows and Ledoit–Wolf covariance,
+  W+ (w ≥ 0) *raised* the Sharpe ratio (1.67 → 1.82, t = 2.2), the opposite of
+  the research update (2.68 → 2.50). Differences: 153 vs 138 factors, estimation
+  window, sample end. Interpretation: W+ is a statistical regulariser
+  (Jagannathan–Ma) whose sign depends on estimation error — not an economic
+  restriction. Not reconciled numerically (the update's code was not available).
+* **Surprise 2:** the "CT-faithful" restriction on premia, coded first as
+  coordinate-wise truncation max(μ̂, 0), *lowered* the Sharpe ratio (1.67 → 1.50,
+  t = −2.4), although factors with negative historical premia went on to earn
+  +6.6 bp/month (t = 4.9) — the truncated premia were closer to the truth.
+  Diagnosis: the tangency Sharpe ratio is a cosine in the Σ⁻¹ inner product, and
+  Corollary 1 applies only to projections in that inner product. **Fixed**: the
+  Σ⁻¹-metric projection (Proposition 4; equivalently non-negative implied premia
+  Σw ≥ 0) is neutral on historical means (−0.03, t = −0.6) and improves all three
+  timing-forecast portfolios. Random-draw check: Euclidean truncation lowers the
+  population Sharpe ratio in 2% of draws, the Σ⁻¹ projection never (but its average
+  gain is slightly smaller: a worst-case guarantee, not an average-case winner).
+
+## 8. Experiment 6 — WRDS pipeline
+
+* Smoke test on a synthetic panel in the exact `contrib.global_factor` schema
+  (400 stocks × 492 months × 18 real characteristic names/signs/themes): every
+  stage (prep, run with all 13 rungs + projections, evaluate, diagnose) runs.
+  The real run needs WRDS.
+
+## 9. Open items / not done
 
 * Stock-level results (experiment 6) require the WRDS run.
 * Time-series CT replication with Goyal–Welch predictors (data not reachable).

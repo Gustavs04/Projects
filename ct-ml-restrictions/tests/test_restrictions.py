@@ -91,3 +91,34 @@ def test_restriction_test_identity():
     g = f + rng.normal(size=100)
     G, D = R.restriction_test_terms(r, f, g)
     assert np.isclose(G - D, 2 * np.mean((g - f) * (r - g)))
+
+
+def test_tangency_long_only_matches_slsqp():
+    from scipy.optimize import minimize
+    rng = np.random.default_rng(7)
+    A = rng.standard_normal((300, 12)) * 0.02 + rng.standard_normal((300, 1)) * 0.01
+    S = np.cov(A.T) + 1e-5 * np.eye(12)
+    mu = A.mean(0) + rng.normal(0.001, 0.002, 12)
+    w = R.tangency_long_only(mu, S)
+    res = minimize(lambda v: v @ S @ v, np.full(12, 1 / 12) / (mu @ np.full(12, 1 / 12)),
+                   method="SLSQP", bounds=[(0, None)] * 12,
+                   constraints=[{"type": "eq", "fun": lambda v: mu @ v - 1}], options={"ftol": 1e-14})
+    sr = lambda v: (mu @ v) / np.sqrt(v @ S @ v)
+    assert np.all(w >= 0) and abs(sr(w) - sr(res.x)) < 1e-6
+
+
+def test_mahalanobis_premia_projection_raises_population_sharpe():
+    rng = np.random.default_rng(8)
+    n = 10
+    B = rng.standard_normal((n, n))
+    S = B @ B.T / n + 0.5 * np.eye(n)
+    mu0 = rng.uniform(0.0, 1.0, n)                    # true premia all non-negative
+    sr = lambda w: (mu0 @ w) / np.sqrt(w @ S @ w)
+    for _ in range(50):
+        mu_hat = mu0 + rng.normal(0, 0.8, n)
+        if mu_hat @ np.linalg.solve(S, mu0) <= 0:
+            continue
+        w0 = np.linalg.solve(S, mu_hat)
+        w1, m = R.tangency_premia_nonneg(mu_hat, S)
+        assert np.all(m >= -1e-12) and np.all(S @ w1 >= -1e-9)
+        assert sr(w1) >= sr(w0) - 1e-10              # Corollary 1 in the S^-1 metric
