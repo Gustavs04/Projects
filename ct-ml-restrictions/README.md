@@ -12,7 +12,8 @@ they still help, and is there a smarter way?
 
 | | |
 |---|---|
-| Paper (draft) | [`paper/paper.md`](paper/paper.md) · PDF [`paper/paper.pdf`](paper/paper.pdf) · LaTeX [`paper/paper.tex`](paper/paper.tex) |
+| Paper (draft, 34 pp.) | PDF [`paper/paper.pdf`](paper/paper.pdf) · [`paper/paper.md`](paper/paper.md) · Word [`paper/paper.docx`](paper/paper.docx) · LaTeX [`paper/paper.tex`](paper/paper.tex) |
+| One-page brief for the supervisor | [`docs/BRIEF.md`](docs/BRIEF.md) |
 | Theory with proofs | [`docs/THEORY.md`](docs/THEORY.md) |
 | Plain-language guide | [`docs/INTUITION_GUIDE.md`](docs/INTUITION_GUIDE.md) |
 | Everything tried, incl. failures | [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md) |
@@ -109,8 +110,15 @@ CTML_NJOBS=4 python scripts/03_simulation.py --reps 5 && python scripts/03b_simu
 python scripts/04_factor_timing_ct.py          # ~20 min
 python scripts/05_factor_portfolio_nonneg.py   # ~30 min
 python scripts/06_wrds_stock_ladder.py smoke   # pipeline test; real run: docs/WRDS_RUNBOOK.md
+python scripts/07_timeseries_ct_welch_goyal.py  # needs data/raw/PredictorData20xx.xlsx (or --synthetic)
+python paper/build.py                          # paper/src/*.md -> paper.md/.pdf/.html/.tex/.docx
 pytest -q
 ```
+
+The paper is assembled from `paper/src/*.md` (figure and table numbers are
+resolved automatically); edit those files, not `paper/paper.md`. The `.tex` file
+uses Unicode symbols and relative figure paths (`../outputs/figures/`): compile it
+with XeLaTeX or LuaLaTeX and upload the figures folder alongside (e.g. on Overleaf).
 
 Never run two LightGBM jobs that together use more threads than cores (OpenMP
 oversubscription slows them by an order of magnitude); set `CTML_NJOBS`.
