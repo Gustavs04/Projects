@@ -68,6 +68,10 @@ MODES = {
 }
 RUNGS = ["R1 ridge", "R1s sign-LS", "R2 CT-comb", "R3 additive", "R4 additive+mono", "R5 mono", "R5c mono-controls",
          "R6 free", "R7a iso+EW", "R7b iso+ridge", "R7c iso+NNLS", "T theme-dir", "X5 xgb-mono", "X6 xgb-free"]
+# neural-network rungs (src/ctml/models/neural.py; need PyTorch, use a GPU when there is one).
+# Not in the default list: pass rungs=NN_RUNGS (or a subset) to run them.
+NN_RUNGS = ["N0 mlp", "N1 nam", "N2 nam-mono", "N3 mono", "N3L lip-mono", "NT theme-dir", "NP paths+join", "NS soft"]
+NN_CFG = dict(seeds=3, batch=10_000)          # Gu-Kelly-Xiu use batches of 10,000 and average seeds
 
 
 def outdir(tag):
@@ -80,11 +84,16 @@ def outdir(tag):
 
 
 def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, impute="none",
-        mono_method="basic", projections=("P-cov", "P-spr", "P-mono", "B blend"), tag=None):
+        mono_method="basic", projections=("P-cov", "P-spr", "P-mono", "B blend"), tag=None, nn_cfg=None):
     """Expanding-window ladder over the validation (or holdout) period with
-    per-refit checkpoints, so an interrupted run resumes."""
+    per-refit checkpoints, so an interrupted run resumes. Rungs named in NN_RUNGS
+    are fitted by ctml.models.neural (same training window, same signs); the free
+    network N0 gets the same projections as R6 (columns P-cov(N0), ...) and the
+    blend NB = 0.5 N3 + 0.5 N0."""
     cfg = MODES[mode]
     rungs = rungs or RUNGS
+    nn_rungs = [r for r in rungs if r in NN_RUNGS]
+    tree_rungs = [r for r in rungs if r not in NN_RUNGS]
     tag = tag or f"{mode}_{signs}" + ("" if which == "dev" else "_final")
     od = outdir(tag)
     meta, X, y, tm, chars = W.load(which, DATA)
@@ -111,14 +120,31 @@ def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, im
         s_partial = s * (S["controls"].fillna(0).to_numpy() == 2)   # partial signs only where evidence was partial
         t0 = time.time()
         ttr = tm[:k].astype("datetime64[M]").astype(int)
-        preds, info = LD.fit_predict(X[:k], y[:k], ttr, X[k:k2], s, themes, rungs, cfg["lgb"], cfg["xgb"],
-                                     early_stopping=cfg["early_stopping"], mono_method=mono_method, impute=impute,
-                                     s_partial=s_partial)
+        preds, info = {}, {"timing": {}}
+        if tree_rungs:
+            preds, info = LD.fit_predict(X[:k], y[:k], ttr, X[k:k2], s, themes, tree_rungs, cfg["lgb"], cfg["xgb"],
+                                         early_stopping=cfg["early_stopping"], mono_method=mono_method, impute=impute,
+                                         s_partial=s_partial)
+        if nn_rungs:
+            from ctml.models import neural as NN
+            pn, inn = NN.fit_predict_nn(X[:k], y[:k], ttr, X[k:k2], s, themes, nn_rungs, cfg=dict(NN_CFG, **(nn_cfg or {})))
+            preds.update(pn)
+            info["timing"].update(inn["timing"])
+            info["nn_best_epochs"] = inn["best_epochs"]
+            if "N0 mlp" in pn and "N3 mono" in pn:
+                preds["NB blend"] = 0.5 * pn["N3 mono"] + 0.5 * pn["N0 mlp"]
         tte = tm[k:k2].astype("datetime64[M]").astype(int)
-        if "R6 free" in preds and projections:
-            post, diag = LD.postprocess(preds, X[k:k2], tte, s, which=list(projections),
-                                        record_terms_y=y[k:k2])
+        diag = None
+        for base in ("R6 free", "N0 mlp"):
+            if base not in preds or not projections:
+                continue
+            which_ = [w for w in projections if base == "R6 free" or w != "B blend"]
+            post, dg = LD.postprocess(preds, X[k:k2], tte, s, base=base, which=which_, record_terms_y=y[k:k2])
             preds.update(post)
+            if base != "R6 free":       # P-cov_G -> P-cov(N0)_G, ...
+                dg = dg.rename(columns=lambda c: c if c == "month" else c.replace("_", f"({base.split()[0]})_", 1))
+            diag = dg if diag is None else diag.merge(dg, on="month")
+        if diag is not None:
             diag["anchor"] = pd.Timestamp(a)
             diag.to_parquet(fd, index=False)
             diags.append(diag)
@@ -208,8 +234,8 @@ def evaluate(tag, base="R6 free", costs_bp=(10, 20)):
     if dp.exists():
         D = pd.read_parquet(dp)
         tests = []
-        for w in ("P-cov", "P-spr", "P-mono"):
-            if f"{w}_G" in D:
+        for w in sorted({c[:-2] for c in D.columns if c.endswith("_G")}):
+            if f"{w}_D" in D:
                 x = (D[f"{w}_G"] - D[f"{w}_D"]).to_numpy()
                 tests.append(dict(projection=w, months=len(x), mean_violated=D[f"{w}_violated"].mean(),
                                   mean_dist2_rel=D[f"{w}_dist2_rel"].mean(), mean_G_minus_D=x.mean(),
@@ -257,11 +283,16 @@ def diagnose(mode="fast", signs="jkp", impute="none", mono_method="basic", tag=N
 def smoke():
     global DATA
     DATA = OUT / "wrds_smoke_data"
-    for f in DATA.glob("*.parquet"):
+    for f in [*DATA.glob("*.parquet"), *outdir("smoke").glob("*")]:   # fresh data and no stale checkpoints
         f.unlink()
     W.synthetic_raw(DATA)
     W.prep(HOLDOUT_START, DATA)
-    tag = run("smoke", "jkp", tag="smoke")
+    try:                                    # the neural rungs need PyTorch
+        import torch  # noqa: F401
+        rungs, nn_cfg = RUNGS + NN_RUNGS, dict(seeds=1, max_epochs=4, patience=2, lip=0.3)
+    except ImportError:
+        rungs, nn_cfg = RUNGS, None
+    tag = run("smoke", "jkp", rungs=rungs, tag="smoke", nn_cfg=nn_cfg)
     evaluate(tag)
     diagnose("smoke", "jkp", tag="smoke")
 
@@ -275,6 +306,7 @@ if __name__ == "__main__":
     ap.add_argument("--impute", default="none", choices=["none", "all", "constrained"])
     ap.add_argument("--mono-method", default="basic", choices=["basic", "intermediate", "advanced"])
     ap.add_argument("--rungs", nargs="*")
+    ap.add_argument("--nn", action="store_true", help="also fit the neural-network rungs (needs PyTorch)")
     ap.add_argument("--tag")
     ap.add_argument("--start-year", type=int, default=1926)
     ap.add_argument("--unlock-holdout", action="store_true")
@@ -284,7 +316,8 @@ if __name__ == "__main__":
     elif a.stage == "prep":
         W.prep(HOLDOUT_START, DATA)
     elif a.stage == "run":
-        run(a.mode, a.signs, a.rungs, impute=a.impute, mono_method=a.mono_method, tag=a.tag)
+        run(a.mode, a.signs, (a.rungs or RUNGS) + (NN_RUNGS if a.nn else []), impute=a.impute,
+            mono_method=a.mono_method, tag=a.tag)
     elif a.stage == "evaluate":
         evaluate(a.tag or f"{a.mode}_{a.signs}")
     elif a.stage == "diagnose":
@@ -296,7 +329,8 @@ if __name__ == "__main__":
         stamp.parent.mkdir(parents=True, exist_ok=True)
         with open(stamp, "a") as fh:
             fh.write(f"opened {pd.Timestamp.now():%Y-%m-%d %H:%M} mode={a.mode} signs={a.signs}\n")
-        tag = run(a.mode, a.signs, a.rungs, which="all", start=HOLDOUT_START, impute=a.impute,
+        tag = run(a.mode, a.signs, (a.rungs or RUNGS) + (NN_RUNGS if a.nn else []), which="all",
+                  start=HOLDOUT_START, impute=a.impute,
                   mono_method=a.mono_method, tag=(a.tag or f"{a.mode}_{a.signs}") + "_final")
         evaluate(tag)
     elif a.stage == "smoke":
