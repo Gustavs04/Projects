@@ -101,13 +101,16 @@ Evidence (all reproducible here except experiment 6):
 * **Experiments 8–10** (neural networks, [`docs/NEURAL_NETS.md`](docs/NEURAL_NETS.md)):
   on the same 108 simulated panels the network ladder reproduces the tree ladder (the
   gain of a restriction has the same sign for networks and trees in 79–100% of cells;
-  same crossover, same cost of a wrong sort, blend again the best insurance); the four
-  hard-constrained networks are exactly monotone in every audit, while a soft gradient
-  penalty only shrinks violations. On the 153 JKP factors unrestricted networks are
-  unstable (R²_OS +2.1% in 1975–1999, −4.0% in 2000–2024), CT2 rescues them, and the
-  monotone network with CT2 is the most accurate model (R²_OS 1.13%, Clark–West t 3.9);
-  after publication the CT2 gain is significant for three of five networks; imposing CT2
-  inside the training loss is no better than projecting afterwards.
+  same crossover, same cost of a wrong sort, blend again the best insurance); the
+  hard-constrained networks are monotone up to float rounding in every audit, while a
+  soft gradient penalty only shrinks violations. On the 153 JKP factors unrestricted networks are
+  unstable (R²_OS +2.1% in 1975–1999, −4.0% in 2000–2024, like pooled OLS), CT2 rescues
+  them, and the monotone network with CT2 is the most accurate model (R²_OS 1.13%,
+  Clark–West t 3.9); after publication the CT2 gain is significant for three of five
+  networks; imposing CT2 inside the training loss is no better than projecting
+  afterwards (about equal for the free network, worse for the monotone one). On equal-weighted factors
+  the networks are already strong without restrictions (1.45%) and CT2 adds little — the
+  substitutes pattern again.
 
 ## Layout
 

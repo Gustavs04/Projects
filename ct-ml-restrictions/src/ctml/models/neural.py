@@ -26,8 +26,9 @@ right" always means "f non-decreasing in z_j"; s_j = 0 enters free.
 Why the guarantees hold (docs/NEURAL_NETS.md, Lemma N1): a composition of
 non-decreasing maps is non-decreasing; an affine layer with non-negative weights on
 the monotone coordinates is non-decreasing in them for every value of the free
-inputs; every activation used here is non-decreasing. Seed ensembles and blends are
-averages of monotone functions, hence monotone (the cone is convex).
+inputs; every activation used here is non-decreasing. Seed ensembles are averages of
+monotone functions, hence monotone (the cone is convex). The blend NB = 0.5 N3 + 0.5 N0
+is not: N0 is free, so NB is a soft restriction.
 No batch normalisation: a learned negative scale would break the guarantee and its
 training-mode statistics couple the rows; inputs are bounded ranks anyway.
 
@@ -392,7 +393,8 @@ class NetEnsemble:
 
 # ====================================================================== audit
 def audit_monotone_nn(ens: NetEnsemble, Z, mono, n_grid=101, n_rows=200, seed=0):
-    """Exhaustive grid audit of monotonicity, as for the trees: for n_rows test rows
+    """Sampled grid audit of monotonicity (it can find violations, not certify their
+    absence; the hard rungs are monotone by construction): for n_rows test rows
     and every monotone input j, move z_j over a grid spanning its observed range
     (others fixed) and record the largest wrong-way step, relative to the s.d. of the
     predictions, plus the most negative input gradient at the data. A

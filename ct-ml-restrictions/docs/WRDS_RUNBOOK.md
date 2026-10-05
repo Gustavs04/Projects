@@ -54,7 +54,7 @@ python scripts/06_wrds_stock_ladder.py evaluate --mode fast --signs jkp --nn --b
 | mode | trees × lr | refit | early stopping | use |
 |---|---|---|---|---|
 | `fast` | 300 × 1/30 | 5 years | no | development (default) |
-| `full` | 1000 × 0.01 | 1 year | no | Geertsema's exact spec (~10× compute) |
+| `full` | 1000 × 0.01 | 1 year | no | Geertsema's exact spec (~14× the compute of `fast`: 21 refits × 1000 trees vs 5 × 300) |
 | `es` | up to 2000 × 0.02 | 5 years | 50 rounds on last 20% of training months | the statistical-regularisation benchmark: a restriction should be credited only for gains beyond this |
 | `smoke` | 60 × 1/6 | 5 years | no | synthetic test |
 

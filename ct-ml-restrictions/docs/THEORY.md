@@ -392,8 +392,8 @@ formal statements are:
 * **Lemma N1 (monotone by construction).** Non-decreasing activations, non-negative
   weights on the restricted inputs in the first layer and non-negative weights in
   every later layer give a network that is non-decreasing in every restricted input,
-  for every value of the free inputs. Seed averages, blends and $`\max(f,0)`$ stay in
-  the cone.
+  for every value of the free inputs. Seed averages of such networks and $`\max(f,0)`$
+  stay in the cone; a blend with an unrestricted network does not.
 * **Lemma N2 (convexity trap).** If, in addition, all activations are convex (ReLU),
   the network is convex in its inputs and cannot fit a concave or S-shaped monotone
   effect. Mixed convex, concave and saturated units avoid this (Runje and
@@ -405,9 +405,11 @@ formal statements are:
   Min–max networks are universal within the monotone cone (Sill, 1998) and its partial
   version (Daniels and Velikova, 2010), and mixed-unit networks like N3 are universal for
   monotone functions (Runje and Shankaranarayana, 2023). Paths followed by a monotone
-  joiner (NP) have the closure of their joiner (Proposition 3 again), and a partially
-  monotone network on theme coordinates (NT) inherits its density within
-  $`C_{\text{dir}}`$ through Lemma 4.
+  joiner (NP) stay in $`C_{\text{part}}`$ (Proposition 3) and, since monotone calibrators
+  can approximate the identity, represent at least what the joiner can. A *partially*
+  monotone universal approximator on theme coordinates is dense in $`C_{\text{dir}}`$
+  (Lemma 4); whether NT's mixed-unit network qualifies depends on whether Runje and
+  Shankaranarayana's theorem covers partial monotonicity, which we could not verify.
 * **Post-processing.** Proposition 1 does not depend on how $`f`$ was produced, so every
   projection (P-cov, P-spr, P-mono, CT2) applies to a network forecast with the same
   guarantee. CT2 *inside* the training loss is a different estimator, not a projection.

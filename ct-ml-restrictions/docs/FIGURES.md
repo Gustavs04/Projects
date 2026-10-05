@@ -147,4 +147,7 @@ each factor's historical average, 1975–2024, with CT2 after training ("+ct2") 
 the loss ("ct2loss").
 
 ![NN factors](../outputs/figures/09_factor_nn_r2.png)
-<!-- NN-EW-FIGURE -->
+
+**The same for equal-weighted factors.**
+
+![NN factors EW](../outputs/figures/09_factor_nn_r2_ew.png)

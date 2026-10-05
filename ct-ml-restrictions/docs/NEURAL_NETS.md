@@ -24,8 +24,10 @@ monotonicity audit), `tests/test_neural.py`, and the scripts
 ## 1. The neural ladder
 
 Characteristic $`j`$ with theory sign $`s_j\ne0`$ enters in oriented form
-$`z_j=s_j(x_j-\tfrac12)`$, so "theory right" always means "$`f`$ non-decreasing in
-$`z_j`$". Characteristics with $`s_j=0`$ enter free. Each network has a tree analogue
+$`z_j=s_j(x_j-\tfrac12)`$ (cross-sectional ranks $`x_j\in[0,1]`$, as in the Monte Carlo and
+the stock-level run; in the factor study the signals are standardised and multiplied
+by $`s_j`$), so "theory right" always means "$`f`$ non-decreasing in $`z_j`$".
+Characteristics with $`s_j=0`$ enter free. Each network has a tree analogue
 with the same cone.
 
 | key | network | restriction (cone) | guarantee | tree analogue |
@@ -36,10 +38,10 @@ with the same cone.
 | N3 mono | constrained monotone network (Runje & Shankaranarayana 2023) | partial sign, interactions allowed | by construction | R5 / X5 |
 | N3L lip-mono | Lipschitz monotone network (Nolte, Kitouni & Williams 2023) | partial sign plus a slope cap | by construction | R5 |
 | NT theme-dir | N3 on theme coordinates: monotone in the theme scores, free in the deviations | theme-directional | by construction | T |
-| NP paths+join | monotone 1-D calibrators, then an N3 joiner (deep-lattice idea; You et al. 2017) | partial sign | by construction | Prop. 3 |
+| NP paths+join | monotone 1-D calibrators, then an N3 joiner (deep-lattice idea; You et al. 2017) | partial sign | by construction | "paths first, join later" (Prop. 3) |
 | NS soft | N0 plus a penalty on wrong-signed input gradients (Sill & Abu-Mostafa 1997; Gupta et al. 2019) | none (soft) | none | B blend |
 | P-cov(N0), P-spr(N0), P-mono(N0) | month-by-month projections of the N0 forecast | marginal / sort signs | exact (projection) | P-cov(R6), ... |
-| NB blend | 0.5 N3 + 0.5 N0 | soft | none | B |
+| NB blend | 0.5 N3 + 0.5 N0 (not in the cone: N0 is free) | soft | none | B |
 | CT2 | max(f, 0) after training, or inside the loss | non-negative premium | see §5 | CT2 |
 
 ---
@@ -65,9 +67,11 @@ Induction over the layers gives the claim. $`\square`$
 The free inputs may interact with the restricted ones through the first layer, which
 is what makes the restriction *partial*: $`f(z,x_F)`$ is monotone in $`z`$ for each
 $`x_F`$, while the slope may depend on $`x_F`$. In the code the non-negative weights
-are $`|W|`$ (`SignedLinear`). Averages of such networks (seed ensembles, the blend NB)
-and $`\max(f,0)`$ stay in the cone, because the cone of monotone functions is convex
-and closed under a pointwise maximum with a constant.
+are $`|W|`$ (`SignedLinear`). Averages of networks that are each in the cone (seed
+ensembles of one hard rung, or blends of two hard rungs) and $`\max(f,0)`$ stay in the
+cone, because the cone of monotone functions is convex and closed under a pointwise
+maximum with a constant. The blend NB = 0.5 N3 + 0.5 N0 is *not* in the cone, because N0
+is free; it is a soft restriction (§3).
 
 **Lemma N2 (the convexity trap).** If, in addition, every activation is *convex*
 (ReLU), then $`f`$ is convex in all its inputs. With non-negative weights and ReLU
@@ -154,13 +158,16 @@ restricts to (Lemmas N1, N3). In the other direction:
   (2025) show more generally that non-negative weights with activations saturating on
   alternating sides are universal, and Mikulincer & Reichman (2022) that depth 4
   suffices for threshold units, at a possibly large cost in size. Monotone calibrators
-  followed by a universal monotone joiner (NP; You et al. 2017) have the same closure:
-  Proposition 3 again. The paths add cheap one-dimensional flexibility but no new
-  functions.
+  followed by a monotone joiner (NP; You et al. 2017) stay in the cone (Proposition 3,
+  first part); since a monotone calibrator can approximate the identity on a compact
+  set, NP can represent at least what its joiner can. The paths add cheap
+  one-dimensional flexibility, not new functions beyond the joiner's closure.
 * *Theme-directional (NT).* Lemma 4 makes "monotone in the theme score $`u_g`$ with
   the deviations $`e_j=z_j-u_g`$ held fixed" the same as "non-decreasing along the
   theme direction". A partially monotone universal approximator on $`(u,e)`$ is
-  therefore dense in $`C_{\text{dir}}`$. One pitfall: the free path must see only
+  therefore dense in $`C_{\text{dir}}`$ (for NT this needs N3 to be universal for
+  *partially* monotone functions, which we could not verify; a partially monotone
+  min–max network would do). One pitfall: the free path must see only
   the deviations, which are unchanged when the whole theme moves. If it also sees
   the raw $`z_j`$, shifting the theme moves the free path and the guarantee is lost.
 * *Lipschitz monotone (N3L).* Its class is the monotone functions with the slope
@@ -183,8 +190,11 @@ A penalty on wrong-signed slopes,
 
 ```math
 \mathcal L(f)=\frac1n\sum_i\big(y_i-f(x_i)\big)^2
-+\kappa\,\frac1n\sum_i\sum_{j\in M}\max\Big(0,-\frac{\partial f}{\partial z_j}(x_i)\Big)^2 ,
++\kappa\,\frac1{n\,|M|}\sum_i\sum_{j\in M}\max\Big(0,-\frac{\partial f}{\partial z_j}(x_i)\Big)^2 ,
 ```
+
+(averaged over the restricted inputs, so $`\kappa`$ is a per-input weight; $`\kappa=10`$ in
+all runs, with the target standardised),
 
 is the "monotonicity hint" of Sill & Abu-Mostafa (1997) and the point-wise penalty of
 Gupta et al. (2019). It keeps the free network's flexibility and shrinks violations.
@@ -195,13 +205,19 @@ forecast falls somewhere along a typical restricted characteristic from 33% (N0)
 removes violations. A soft model can be *certified* after training: by mixed-integer programming
 for ReLU networks (Liu et al. 2020), or made monotone at prediction time by
 counterexample-guided envelopes (Sivaraman et al. 2020). Both are expensive in 150
-dimensions. The project's cheaper certificate for every rung is the grid audit
-`audit_monotone_nn`, the network counterpart of the exact tree audit.
+dimensions. The project's audit `audit_monotone_nn` is cheaper but weaker: a sampled
+grid check that moves each restricted input over a grid for a sample of rows and
+inspects input gradients there. It can find violations but cannot certify their
+absence. For the hard rungs the guarantee comes from Lemmas N1 and N3; NS has none.
 
 The NS penalty is a soft *partial* restriction. The project's other soft
-restriction, the blend NB (or B for trees), is the partial projection of THEORY §3's
-remark. That remark is the reason a blend is "insurance": it can lose at most a
-fraction of what the restriction can lose.
+restriction, the blend NB = 0.5 N3 + 0.5 N0 (B for trees), is *not* the partial
+projection of THEORY §3's remark, because N3 is a separately trained network, not the
+projection of N0. Its insurance property comes from the convexity of the squared
+error instead: for any two forecasts,
+$`\lVert\tfrac12(a+b)-m\rVert^2\le\tfrac12\lVert a-m\rVert^2+\tfrac12\lVert b-m\rVert^2`$,
+so NB loses at most half of what N3 loses against N0, and gains at least half of what
+N3 gains. A true partial projection would be $`(1-\alpha)\,\mathrm{N0}+\alpha\,P_C(\mathrm{N0})`$.
 
 ---
 
@@ -263,16 +279,23 @@ the right diagnostic.
 * **No normalisation layers.** In batch normalisation a learned negative scale flips a
   path's sign, and training-mode statistics couple the rows. Layer normalisation breaks
   monotonicity even with a positive scale, because it centres and rescales across the
-  units of each observation. Either breaks Lemma N1. The inputs are bounded ranks, so
-  normalisation is not needed.
+  units of each observation. Either breaks Lemma N1. The inputs are bounded ranks (or,
+  in the factor study, standardised signals), so normalisation is not needed.
 * **Initialisation of non-negative layers.** With $`|W|`$ weights a network starts
-  with a large one-signed output. We scale the initial output weights down, as Hoedt
-  & Klambauer (2023) recommend for non-centred weights. Without this the first runs
-  of N2 and N3L had the right ranking (correlation 0.86 with the truth) but a 10×
-  too large scale (EXPERIMENT_LOG §9).
+  with a large one-signed output. We scale the initial output weights of N2, N3, NT and
+  NP down by a factor of ten, a simple fix in the spirit of Hoedt & Klambauer (2023),
+  who derive a principled initialisation for non-centred weights. Without it the first
+  run of N2 ranked stocks well (correlation 0.86 with the truth) but at ten times the
+  right scale. N3L's similar first-run problem (correlation 0.82) had a different
+  cause, the linear prior of Lemma N3, and was fixed by choosing λ on the validation
+  months (EXPERIMENT_LOG §9).
 * **Steps per epoch.** With 24 training months (19,000 rows) and batches of 4,096,
-  an epoch is five optimiser steps. The batch is now chosen so that each epoch has at
-  least 40 steps.
+  an epoch is five optimiser steps. The batch is now the fitting sample divided by 40
+  (between 128 and 4,096 rows), so every epoch has at least 40 steps whenever the
+  fitting sample has more than 5,120 rows.
+* **Other differences from GKX.** One architecture, fixed L1 penalty and learning
+  rate (GKX tune both on validation), 1–3 seeds instead of 10, and batches of up to
+  4,096 rows instead of 10,000 (10,000 in the WRDS run).
 * **Paired comparisons.** At these signal levels seed noise is first-order. Every
   rung sees the same data, splits and seeds, and the Monte Carlo reuses experiment
   3's panels exactly (same seeds), so network and tree rungs are compared on
@@ -297,9 +320,9 @@ both measures together helps", is true here. Source: `outputs/tables/nn_toy_valu
 
 ### 7.2 Monte Carlo (experiment 8)
 
-The same 108 panels as the tree Monte Carlo (6 DGPs × 2 signal levels × 3
-training lengths × 3 replications; identical seeds, so every network is paired with
-the tree rungs on the same data). Tables: `outputs/tables/sim_nn_*.csv`; script
+The first three of the tree Monte Carlo's five replications: 108 panels (6 DGPs × 2
+signal levels × 3 training lengths × 3 replications) with identical seeds, so every
+network is paired with the tree rungs on the same data. Tables: `outputs/tables/sim_nn_*.csv`; script
 `08_nn_simulation.py`, figures `08b_nn_simulation_figures.py`.
 
 ![Network rungs vs the free network](../outputs/figures/08_nn_delta_heatmap.png)
@@ -307,13 +330,14 @@ the tree rungs on the same data). Tables: `outputs/tables/sim_nn_*.csv`; script
 **Figure.** Paired difference in $`R^2`$ against the true conditional mean, each network
 rung minus the free network N0 (blue = better).
 
-1. **The network ladder reproduces the tree ladder.** Across the 36 cells, the gain of
-   a restricted network over N0 has the same sign as the gain of the corresponding tree
-   rung over R6 in 97% of cells for the partial-monotone pair (N3 vs R5), 100% for the
-   additive-monotone pair (N2 vs R4), 100% for the blends and the P-cov projections, and
-   79% for the theme-directional pair (where many differences are near zero). The
-   correlations of the cell-level gains are 0.90–0.94
-   (`sim_nn_sign_agreement.csv`). The bias–variance pattern is therefore a property of
+1. **The network ladder reproduces the tree ladder.** In the cells where both gains
+   exceed 0.005 in absolute value, the gain of a restricted network over N0 has the
+   same sign as the gain of the corresponding tree rung over R6 in 32 of 33 cells for
+   the partial-monotone pair (N3 vs R5), 36 of 36 for the additive-monotone pair (N2 vs
+   R4), 32 of 32 for the blends and 13 of 13 for the P-cov projections. The
+   theme-directional pair agrees in 23 of 29: NT loses up to 0.035 in a few small-sample
+   cells where T gains. The cell-level gains are correlated 0.90–0.94 across the two
+   ladders (0.999 for P-cov; `sim_nn_sign_agreement.csv`). The bias–variance pattern is therefore a property of
    the restrictions, not of boosted trees.
 2. **Partial monotonicity: gains when right, the same crossover with interactions.**
    Where every partial sign is right (`additive`, `weak`, `size`), N3 gains up to
@@ -331,9 +355,10 @@ rung minus the free network N0 (blue = better).
    (`size`) and 0.80–0.86 (`wrong`) when they are not. Its restriction test (mean
    $`G-D`$) is negative in every replication of `size` and `wrong` and essentially
    zero elsewhere (`sim_nn_restriction_test_summary.csv`), as Corollary 2 predicts.
-5. **Monotonicity audit.** The four hard networks never take a wrong-way step: the
-   largest is $`3\times10^{-8}`$ of the prediction s.d. (float rounding), and every
-   input gradient at the data is non-negative. Along a typical restricted
+5. **Monotonicity audit.** N3 and N3L never take a wrong-way step in the audit; N2
+   and NP do so in 3 of 108 replications, by at most $`1.3\times10^{-7}`$ of the
+   prediction s.d. (float32 rounding), and every audited input gradient is
+   non-negative. Along a typical restricted
    characteristic, the free N0 forecast falls somewhere in 33% of audited rows (up to
    62% under `wrong`), with steps up to 24% of the prediction s.d.; the penalty NS
    reduces this to 21% and 4%. A soft restriction shrinks violations but does not
@@ -383,7 +408,9 @@ Tables: `outputs/tables/factor_nn_*.csv`; script `09_nn_factor_timing.py`.
 | model | 1975–2024 | 1975–1999 | 2000–2024 | post-publication |
 |---|---|---|---|---|
 | TS-CT, CT1 + CT2 (per factor, combined) | 0.42 | 0.62 | 0.32 | 0.54 |
+| pooled OLS (no restriction) | −2.98 | 2.59 | −5.56 | −2.19 |
 | pooled OLS + CT2 | 0.29 | 1.42 | −0.23 | 0.50 |
+| XGBoost free + CT2 (best tree with CT2) | 0.52 | 0.65 | 0.46 | 0.32 |
 | LightGBM free + CT2 | −0.22 | 0.34 | −0.49 | −0.42 |
 | LightGBM monotone + CT2 | 0.06 | 0.77 | −0.27 | −0.29 |
 | N0 free network | −2.07 | 2.09 | −3.99 | −0.59 |
@@ -399,21 +426,30 @@ Tables: `outputs/tables/factor_nn_*.csv`; script `09_nn_factor_timing.py`.
 **Table.** Pooled out-of-sample $`R^2`$ (%) against each factor's historical average.
 Source: `outputs/tables/factor_nn_forecasts.csv` (tree and linear rows from experiment 4).
 
-* **Unrestricted networks are unstable.** The free network is the best forecaster of
-  1975–1999 ($`R^2`$ 2.09%) and the worst of 2000–2024 (−3.99%). Over the full sample it
-  loses to the historical average (−2.07%), like pooled OLS (−2.98%).
-* **CT2 rescues them, and more strongly than for trees.** CT2 after training lifts every
-  network above every tree and linear model. The monotone network with CT2 has the
-  highest $`R^2`$ of all models (1.13%, Clark–West $`t`$ = 3.9, positive for 79% of
-  factors). After publication, when the signs were knowable, the CT2 gain is
+* **Unrestricted networks are unstable, like pooled OLS.** The free network has
+  $`R^2`$ 2.09% in 1975–1999 and −3.99% in 2000–2024 (pooled OLS: 2.59% and −5.56%).
+  Over the full sample it loses to the historical average (−2.07%; OLS −2.98%).
+* **CT2 rescues them.** Over the full sample, CT2 after training lifts every network
+  to at least the best tree with CT2 (XGBoost, 0.52%; the additive monotone network
+  ties it at 0.52%). The monotone network with CT2 has the highest $`R^2`$ of all models
+  (1.13%, Clark–West $`t`$ = 3.9, positive for 79% of factors). The ranking is not
+  uniform across sub-periods: in 2000–2024 XGBoost + CT2 (0.46%) beats three of the five
+  networks with CT2. After publication, when the signs were knowable, the CT2 gain is
   significant for three of the five networks (Diebold–Mariano $`t`$ = −2.7, −3.2 and
   −3.4 for N3, N3L and NS). For the trees and linear models no CT2 gain is
   significant on its own ($`|t|\le1.6`$).
-* **The CT2 restriction test agrees with the tree evidence.** Its statistic is negative
-  in 1975–1999 for every network ($`t`$ between −1.1 and −1.4), the period in which CT2
-  slightly lowers network accuracy, and positive in 2000–2024.
+* **What the CT2 restriction test says.** Its statistic is negative in 1975–1999 for
+  every network ($`t`$ between −1.1 and −1.4), the period in which CT2 lowers the
+  accuracy of four of the five networks (NS gains 0.08 points), and positive in
+  2000–2024. After publication it is negative for every network ($`t`$ between −0.2 and
+  −1.0), although CT2 gains most there. The post-publication gain therefore comes from
+  the distance term $`D`$, shrinking large negative forecasts toward zero, not from the
+  factors earning positive returns when the networks predicted negative ones. The three
+  networks with significant post-publication CT2 gains are also the ones that do worst
+  without CT2 in that sample.
 * **CT2 inside the loss is not better than the projection.** For the free network the
-  two are equal (0.66% vs 0.62%). For the monotone network the in-loss version is
+  two are about equal (0.66% vs 0.62%; the in-loss version is marginally better in
+  every sample, never significantly). For the monotone network the in-loss version is
   worse (0.76% vs 1.13%; DM $`t`$ = 1.8 over the full sample, 2.1 in 1975–1999 and 1.9
   after publication). This is consistent with the dead-gradient effect of §5:
   observations whose forecast sits at the floor stop informing the network.
@@ -424,7 +460,24 @@ Source: `outputs/tables/factor_nn_forecasts.csv` (tree and linear rows from expe
   for the HA-weighted portfolio. A better $`R^2`$ does not by itself make a better
   multi-factor timing portfolio (THEORY §8).
 
-<!-- NN-FACTOR-EW -->
+**Robustness: equal-weighted factors** (`--weighting ew`; tables `factor_nn_*_ew.csv`,
+figure `09_factor_nn_r2_ew.png`). Equal-weighted factor premia are more predictable,
+and here the networks are strong forecasters even unrestricted: the free network has
+$`R^2`$ 1.45% (Clark–West $`t`$ = 3.2), against at most 0.53% for the trees and 0.80% for
+CT's per-factor regressions. CT2 after training adds little over the full sample (N0
+1.65%, N3 1.65%, NS 1.55%; DM $`t`$ between −0.3 and −0.8, not significant). After
+publication its gain is again significant for N3, N3L and NS (DM $`t`$ = −2.4, −2.8 and
+−2.6). The partial-monotone restriction does not help the network (N3 1.34% vs N0
+1.45%) and hurts it after publication (DM $`t`$ = +3.1). CT2 inside the loss is again
+worse than the projection (N3: 1.03% vs 1.65%, DM $`t`$ = 2.2). The CT2 restriction test
+is negative but insignificant over the full sample ($`t`$ between −1.1 and −0.3), and
+reaches −2.1 for the additive network in 1975–1999. As for the trees, restrictions act
+as substitutes: they pay where the forecast is still noisy and add little to an already
+good one. Timed portfolios again trail the HA portfolio (Sharpe ratios 1.9–2.2 against
+2.86).
+
+![Networks on equal-weighted factors](../outputs/figures/09_factor_nn_r2_ew.png)
+
 
 
 ### 7.4 Stock level (WRDS)

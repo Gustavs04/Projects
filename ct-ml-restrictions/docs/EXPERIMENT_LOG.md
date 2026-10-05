@@ -206,18 +206,24 @@ and early-stopping split as the trees.
 Results (details in `docs/NEURAL_NETS.md` §7):
 
 * Experiment 8: the network ladder reproduces the tree ladder on the same 108 panels
-  (same-sign gains in 97/100/100/100/79% of cells for N3/N2/NB/P-cov/NT against
-  R5/R4/B/P-cov/T; cell-level correlation 0.90–0.94). Hard networks are exactly
-  monotone (largest wrong-way step 3e-8 of the prediction s.d.); the free network's
+  (the first three of the tree Monte Carlo's five replications; same-sign gains in
+  32/33, 36/36, 32/32, 13/13 and 23/29 of the cells with |gain| > 0.005 for
+  N3/N2/NB/P-cov/NT against R5/R4/B/P-cov/T; cell-level correlation 0.90–0.94). Hard
+  networks are monotone up to float rounding (largest wrong-way step 1.3e-7 of the
+  prediction s.d., in 3 of 108 replications, N2 and NP); the free network's
   forecast falls along a restricted characteristic for 33% of audited stocks, the soft
   penalty only lowers this to 21%. Networks beat their tree analogues on these smooth
   truths; the free network is at best level with ridge except under `interact`.
 * Experiment 9: unrestricted networks are unstable (free N0: R²_OS +2.09% in
-  1975–1999, −3.99% in 2000–2024, −2.07% overall). CT2 after training: N0 0.62%, N3
-  1.13% (highest of all models; CW t 3.9). CT2 inside the loss: N0 0.66%, N3 0.76% (worse
-  than the projection, DM t 1.8). Post-publication CT2 gains significant for N3, N3L and
+  1975–1999, −3.99% in 2000–2024, −2.07% overall; pooled OLS behaves alike). CT2 after
+  training: N0 0.62%, N3 1.13% (highest of all models; CW t 3.9; best tree with CT2:
+  XGBoost 0.52%). CT2 inside the loss: N0 0.66% (about equal to the projection), N3
+  0.76% (worse than the projection, DM t 1.8). Post-publication CT2 gains significant for N3, N3L and
   NS (DM t −2.7, −3.2, −3.4). Timed portfolios below the HA portfolio (SR 0.87–1.21 vs
-  1.59).
+  1.59). Equal-weighted factors: the free network is already strong (R²_OS 1.45% vs at
+  most 0.53% for trees); CT2 adds little overall (1.65%, not significant) but is
+  significant post-publication for N3, N3L, NS; the monotone restriction does not help
+  (1.34%) and hurts post-publication; CT2 in the loss again worse than the projection.
 * Reviewed after the runs (adversarial code review): the validation pass would run out of
   memory on the WRDS panel for the additive networks (now chunked); inputs were copied
   to float64 (now float32 in place); NS ignored the CT2 floor in its loss (fixed; it was

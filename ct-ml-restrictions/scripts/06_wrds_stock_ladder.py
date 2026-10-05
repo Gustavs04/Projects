@@ -171,6 +171,22 @@ def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, im
     return tag
 
 
+def final(mode="fast", signs="jkp", rungs=None, impute="none", mono_method="basic", tag=None):
+    """Open the locked holdout (2011-): append a stamp to outputs/wrds/HOLDOUT_OPENED.txt,
+    then run and evaluate on the full panel from HOLDOUT_START. Use only once every design
+    choice is frozen; the stamp is the audit trail."""
+    rungs = rungs or RUNGS
+    nn = any(r in NN_RUNGS for r in rungs)
+    stamp = OUT / "wrds" / "HOLDOUT_OPENED.txt"
+    stamp.parent.mkdir(parents=True, exist_ok=True)
+    with open(stamp, "a") as fh:
+        fh.write(f"opened {pd.Timestamp.now():%Y-%m-%d %H:%M} mode={mode} signs={signs} rungs={len(rungs)}\n")
+    tag = (tag or f"{mode}_{signs}" + ("_nn" if nn else "")) + "_final"
+    run(mode, signs, rungs, which="all", start=HOLDOUT_START, impute=impute, mono_method=mono_method, tag=tag)
+    evaluate(tag, base="N0 mlp" if (nn and "R6 free" not in rungs) else "R6 free")
+    return tag
+
+
 # ------------------------------------------------------------------- evaluate
 
 
@@ -333,14 +349,6 @@ if __name__ == "__main__":
     elif a.stage == "final":
         if not a.unlock_holdout:
             raise SystemExit("HOLDOUT IS LOCKED. Re-run with --unlock-holdout once every design choice is frozen.")
-        stamp = OUT / "wrds" / "HOLDOUT_OPENED.txt"
-        stamp.parent.mkdir(parents=True, exist_ok=True)
-        with open(stamp, "a") as fh:
-            fh.write(f"opened {pd.Timestamp.now():%Y-%m-%d %H:%M} mode={a.mode} signs={a.signs}\n")
-        tag = run(a.mode, a.signs, (a.rungs or RUNGS) + (NN_RUNGS if a.nn else []), which="all",
-                  start=HOLDOUT_START, impute=a.impute,
-                  mono_method=a.mono_method,
-                  tag=(a.tag or f"{a.mode}_{a.signs}" + ("_nn" if a.nn else "")) + "_final")
-        evaluate(tag)
+        final(a.mode, a.signs, (a.rungs or RUNGS) + (NN_RUNGS if a.nn else []), a.impute, a.mono_method, a.tag)
     elif a.stage == "smoke":
         smoke()
