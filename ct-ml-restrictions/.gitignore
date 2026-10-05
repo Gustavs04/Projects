@@ -9,3 +9,4 @@ outputs/cache/
 outputs/wrds_smoke_data/
 outputs/wrds/
 outputs/logs/*.out
+outputs/logs/simulation_nn.log
