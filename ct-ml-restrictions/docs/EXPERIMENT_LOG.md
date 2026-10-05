@@ -235,8 +235,10 @@ Results (details in `docs/NEURAL_NETS.md` §7):
   after the fixes.
 * **The paper's reference list was empty** in the previous build: the `.bib` parser in
   `paper/build.py` expected every entry to end with `}` on its own line, but every entry
-  ends inline, so it matched nothing. Replaced by a brace-matching parser;
-  `tests/test_paper_build.py` checks that every entry parses.
+  ends inline, so it matched nothing. Replaced by a brace-matching parser that reads
+  entries in order and skips `@string`/`@comment`; `tests/test_paper_build.py` checks
+  that every entry parses. The conversion of GitHub's maths forms back to pandoc's now
+  uses the same block parser as the checker, so code blocks are never rewritten.
 
 ## 10. Repository fixes after the first review
 

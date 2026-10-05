@@ -123,9 +123,18 @@ factor-premium forecasts from 0.08\% to 0.42\%, and the non-negativity
 restriction raises the R² of every unrestricted multivariate model in
 both value- and equal-weighted factors, but restrictions act as
 substitutes --- stacked on an already monotone model it can lower
-accuracy --- and no single improvement is statistically significant on
-its own. A complete pipeline for the stock-level study on WRDS data
-accompanies the paper.
+accuracy --- and for these models no single improvement is statistically
+significant on its own. The same restrictions can be built into neural
+networks by construction (non-negative weights after the restricted
+inputs, with mixed convex and concave units to escape a convexity trap,
+and theme coordinates for the directional restriction). On the same
+simulated panels the network ladder reproduces the tree ladder's pattern
+of gains and losses, and on the factor premia unrestricted networks are
+unstable while CT2 makes the monotone network the most accurate
+forecaster (out-of-sample R² 1.13\%). Imposing CT2 inside the training
+loss is no better than projecting afterwards. A complete pipeline for
+the stock-level study on WRDS data, with trees and networks, accompanies
+the paper.
 \end{abstract}
 
 \section{1. Introduction}\label{introduction}
@@ -166,7 +175,6 @@ contributions:
 
 \begin{enumerate}
 \def\labelenumi{\arabic{enumi}.}
-\tightlist
 \item
   \textbf{Restrictions as projections (Section 3).} Both CT restrictions
   are metric projections onto closed convex cones. A one-line
@@ -241,6 +249,20 @@ contributions:
   CT-consistent one (Proposition 4), while the non-negative-weight
   constraint helps or hurts depending on how much estimation error it
   removes.
+\item
+  \textbf{Neural networks (Section 9).} Every rung can be imposed in a
+  neural network by construction: non-negative weights after the
+  restricted inputs give partial monotonicity with interactions,
+  monotone additive paths give the additive rung, and the theme
+  reparametrisation gives the directional one. A network with
+  non-negative weights and ReLU units can only fit \emph{convex}
+  functions, which mixed convex, concave and saturated units avoid. On
+  the Monte Carlo panels the network ladder reproduces the tree ladder
+  (the same sign of gain or loss in 79--100\% of the cells with
+  non-negligible gains). On the factor premia, CT2 rescues unstable
+  networks and makes the monotone network the most accurate forecaster,
+  and CT2 inside the training loss is no better than the projection
+  after training.
 \end{enumerate}
 
 The stock-level ladder itself requires WRDS data; Section 8 describes
@@ -317,8 +339,9 @@ onto the cone \(\{a+bx: sb\ge0\}\). (Proofs in Appendix A and
 \texttt{docs/THEORY.md}.)
 
 \textbf{Proposition 1.} Let \(C\) be closed and convex and \(P_C\) the
-projection. If \(m\in C\), then for every forecast \(f\)
-\[\lVert P_Cf-m\rVert^2\le\lVert f-m\rVert^2-\lVert f-P_Cf\rVert^2 .\]
+projection. If \(m\in C\), then for every forecast \(f\) \[
+\lVert P_Cf-m\rVert^2\le\lVert f-m\rVert^2-\lVert f-P_Cf\rVert^2 .
+\]
 
 The restriction never hurts if the theory is right in the sense encoded
 by \(C\), and the gain is at least the squared distance the forecast is
@@ -328,7 +351,7 @@ mean.
 
 \textbf{Corollary 1 (correlation and Sharpe ratio).} If \(C\) is a cone,
 \(m\in C\) and \(\langle f,m\rangle>0\), then
-\(\operatorname{corr}(P_Cf,m)\ge\operatorname{corr}(f,m)\).
+\(\mathrm{corr}(P_Cf,m)\ge\mathrm{corr}(f,m)\).
 
 \textbf{Corollary 2 (a test of the restriction).} With realised returns
 \(r\), \(G=\lVert r-f\rVert^2-\lVert r-P_Cf\rVert^2\) and
@@ -346,9 +369,10 @@ forecast \(f\) on characteristic \(j\) equals
 forecast return of the portfolio with weights \(\propto x_j-\bar x_j\).
 Hence CT1 for the slope is CT2 for that portfolio.
 
-We therefore consider the cones
-\[C_{\text{cov}}=\{f:\langle f,s_j(x_j-\bar x_j)\rangle\ge0\ \forall j\},\qquad
-C_{\text{spr}}=\{f:\langle f,a_j\rangle\ge0\ \forall j\},\] with
+We therefore consider the cones \[
+C_{\text{cov}}=\{f:\langle f,s_j(x_j-\bar x_j)\rangle\ge0\ \forall j\},\qquad
+C_{\text{spr}}=\{f:\langle f,a_j\rangle\ge0\ \forall j\},
+\] with
 \(a_j=s_j(\mathbf 1_{\text{top}}/w_{\text{top}}-\mathbf 1_{\text{bottom}}/w_{\text{bottom}})\)
 the weights of the JKP tercile factor: ``the forecast premium of every
 published, signed factor is non-negative''. The projection solves
@@ -400,7 +424,7 @@ stocks on \(x_j\) alone, the theory-favoured tercile outperforms. A
 monotone constraint inside a joint model is a partial statement: holding
 all other characteristics fixed, a higher \(x_j\) never lowers the
 forecast. In the linear Gaussian case \(m(x)=\beta'x\),
-\(\operatorname{Cov}(x)=\Sigma\), the marginal slope is
+\(\mathrm{Cov}(x)=\Sigma\), the marginal slope is
 \((\Sigma\beta)_j/\Sigma_{jj}=\beta_j+\sum_{k\ne j}\beta_k\Sigma_{jk}/\Sigma_{jj}\)
 (Lemma 2), so the two signs differ whenever spill-overs through
 correlated characteristics dominate the own effect (Figure 3).
@@ -1590,7 +1614,274 @@ Our results imply testable predictions for the stock-level run:
   between them is a warning about implementation rather than economics.
 \end{enumerate}
 
-\section{9. Limitations and possible
+\section{9. Neural networks: the same restrictions by
+architecture}\label{neural-networks-the-same-restrictions-by-architecture}
+
+Gu, Kelly and Xiu (2020) find that neural networks are the best single
+forecaster of stock returns, so the question of this paper applies to
+them as well. This section shows how every rung of the ladder can be
+built into a network by construction. It then repeats the Monte Carlo
+and the factor study with networks on the same data. The full treatment,
+with proofs and literature, is in \texttt{docs/NEURAL\_NETS.md}; the
+code is \texttt{src/ctml/models/neural.py}.
+
+\subsection{9.1 Construction}\label{construction}
+
+Restricted characteristics enter oriented, \(z_j=s_j(x_j-\tfrac12)\).
+Three facts carry the construction (proofs in
+\texttt{docs/NEURAL\_NETS.md}, Lemmas N1--N3):
+
+\begin{enumerate}
+\def\labelenumi{\arabic{enumi}.}
+\tightlist
+\item
+  \emph{Monotone by construction.} If all activations are
+  non-decreasing, the first-layer weights on restricted inputs and all
+  later weights are non-negative, and free inputs enter only the first
+  layer, then the network is non-decreasing in every restricted input
+  for every value of the free inputs. This is the partial cone
+  \(C_{\text{part}}\) with interactions, the analogue of R5. Seed
+  ensembles and \(\max(f,0)\) stay in the cone; a blend with the free
+  network does not.
+\item
+  \emph{The convexity trap.} If, in addition, every activation is convex
+  (ReLU), the network is convex in its inputs and cannot fit a
+  saturating or S-shaped premium. Mixed convex, concave and saturated
+  units (Runje and Shankaranarayana, 2023) avoid this and keep universal
+  approximation of monotone functions (Figure 16).
+\item
+  \emph{A Lipschitz alternative.} If \(g\) is \(\lambda\)-Lipschitz in
+  the \(\ell_1\) norm, \(f=g+\lambda\sum_{j\in M}z_j\) is monotone in
+  the restricted inputs \(M\) (Nolte, Kitouni and Williams, 2023); the
+  bound doubles as a slope cap.
+\end{enumerate}
+
+\begin{figure}
+\centering
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Figure 16. The convexity trap. Left: three increasing activations. Middle and right: 20,000 noisy draws (the truth explains 20\% of the variance) of a concave and an S-shaped monotone truth, fitted by a network with non-negative weights and ReLU units only (red; it can only bend upwards), by the mixed-unit N3 (blue) and by the free N0 (orange).}]{../outputs/figures/10_nn_activation_mechanics.png}
+\caption{Figure 16. The convexity trap. Left: three increasing
+activations. Middle and right: 20,000 noisy draws (the truth explains
+20\% of the variance) of a concave and an S-shaped monotone truth,
+fitted by a network with non-negative weights and ReLU units only (red;
+it can only bend upwards), by the mixed-unit N3 (blue) and by the free
+N0 (orange).}
+\end{figure}
+
+\begin{figure}
+\centering
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Figure 17. Every network rung and the post-processing step. Blue: weights forced non-negative; dashed: free weights (first layer only); ∪, ∩, S: convex, concave and saturated units.}]{../outputs/figures/10_nn_architectures.png}
+\caption{Figure 17. Every network rung and the post-processing step.
+Blue: weights forced non-negative; dashed: free weights (first layer
+only); ∪, ∩, S: convex, concave and saturated units.}
+\end{figure}
+
+Figure 17 shows the resulting ladder. N0 is GKX's NN3 (32-16-8 ReLU); N1
+and N2 are neural additive models (Agarwal et al., 2021) with free and
+monotone paths (R3 and R4); N3 and N3L are the two monotone
+constructions (R5); NT is N3 on the theme coordinates of Lemma 4 (T); NP
+feeds monotone one-dimensional calibrators into an N3 joiner. This is
+the deep-lattice idea (You et al., 2017); by Proposition 3 it stays in
+the partial cone, and since monotone calibrators can approximate the
+identity it can represent at least what N3 can. NS adds a penalty on
+wrong-signed input gradients (Sill and Abu-Mostafa, 1997; Gupta et al.,
+2019). It is soft and gives no guarantee. The marginal projections and
+CT2 apply to any network forecast unchanged, because Proposition 1 does
+not depend on how the forecast was produced. Training follows GKX with
+two deviations forced by the restrictions. There are no normalisation
+layers: a negative batch-normalisation scale would flip a path, and
+layer normalisation breaks monotonicity outright. And the output weights
+of non-negative layers start small, in the spirit of Hoedt and Klambauer
+(2023). Other deviations save compute: one architecture, fixed L1
+penalty and learning rate, one to three seeds instead of ten, and
+batches chosen so that every epoch has at least 40 optimiser steps (so
+the 24-month samples are not under-trained). A sampled grid audit, which
+can find violations but not certify their absence, finds no wrong-way
+step for N3 and N3L and steps of at most \(1.3\times10^{-7}\) of the
+forecast's standard deviation (float32 rounding) for N2 and NP.
+
+\begin{figure}
+\centering
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Figure 18. The two correlated value measures of Section 6.1, fitted by networks. Like the monotone tree, the partially monotone N3 and the additive N2 cannot express the hedge (vertical bands); the theme-directional NT can.}]{../outputs/figures/10_nn_value_pair_surfaces.png}
+\caption{Figure 18. The two correlated value measures of Section 6.1,
+fitted by networks. Like the monotone tree, the partially monotone N3
+and the additive N2 cannot express the hedge (vertical bands); the
+theme-directional NT can.}
+\end{figure}
+
+\subsection{9.2 Monte Carlo}\label{monte-carlo}
+
+The networks are fitted to the first three of the tree Monte Carlo's
+five replications (108 panels, identical seeds), so every network is
+paired with its tree analogue on the same data (Figure 19; Table 11).
+
+\begin{figure}
+\centering
+\includegraphics[width=1\linewidth,height=\textheight,keepaspectratio,alt={Figure 19. Networks: paired difference in R\^{}2 against the truth relative to the free network N0 (blue = better), by DGP, signal and training length.}]{../outputs/figures/08_nn_delta_heatmap.png}
+\caption{Figure 19. Networks: paired difference in \(R^2\) against the
+truth relative to the free network N0 (blue = better), by DGP, signal
+and training length.}
+\end{figure}
+
+\begin{longtable}[]{@{}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}@{}}
+\caption{Table 11. Paired difference in \(R^2\) against the truth versus
+the free network N0, ranges over signal levels and training lengths
+(``partial signs right'' = \protect\texttt{additive},
+\protect\texttt{weak}, \protect\texttt{size}; the
+\protect\texttt{interact} column gives means at 24 and 384 months).
+Source:
+\protect\texttt{outputs/tables/sim\_nn\_delta\_vs\_N0.csv}.}\tabularnewline
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+restriction
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+partial signs right
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{hedge}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{interact}, 24 → 384 months
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{wrong}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\toprule\noalign{}
+\begin{minipage}[b]{\linewidth}\raggedright
+restriction
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+partial signs right
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{hedge}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{interact}, 24 → 384 months
+\end{minipage} & \begin{minipage}[b]{\linewidth}\raggedright
+\texttt{wrong}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+N2 additive + monotone & +0.01 to +0.16 & +0.01 to +0.06 & −0.06 → −0.32
+& −0.36 to −0.44 \\
+N3 partial monotone & −0.01 to +0.13 & −0.01 to +0.05 & +0.06 → −0.05 &
+−0.33 to −0.44 \\
+N3L Lipschitz monotone & +0.01 to +0.17 & −0.01 to +0.06 & −0.02 → −0.11
+& −0.39 to −0.45 \\
+NP paths + join & +0.01 to +0.18 & 0.00 to +0.10 & +0.05 → −0.07 & −0.32
+to −0.44 \\
+NT theme-directional & −0.04 to +0.08 & −0.01 to +0.04 & −0.01 → −0.01 &
+−0.36 to −0.46 \\
+NS soft penalty & 0.00 to +0.08 & 0.00 to +0.02 & +0.08 → −0.03 & −0.10
+to −0.20 \\
+NB blend & +0.01 to +0.11 & +0.01 to +0.07 & +0.09 → +0.01 & −0.01 to
+−0.10 \\
+P-cov(N0) & −0.13 to +0.01 & 0.00 & +0.01 → 0.00 & −0.80 to −0.86 \\
+\end{longtable}
+
+Four results stand out. First, the network ladder reproduces the tree
+ladder. In the cells where both gains exceed 0.005 in absolute value,
+the gain of a restricted network over N0 has the same sign as the gain
+of the corresponding tree rung over R6 in 32 of 33 cells for partial
+monotonicity, in all cells for additive monotonicity (36), the blends
+(32) and the marginal projections (13), and in 23 of 29 for the
+theme-directional pair. The cell-level gains are correlated 0.90--0.94
+across the two ladders. The bias--variance crossover of Section 6 is
+therefore a property of the restrictions, not of boosted trees: N3 gains
+when the partial signs are right and in the small \texttt{interact}
+samples, and loses with 384 months under \texttt{interact}. Second, the
+theme-directional network is again the robust hard restriction (−0.03 to
++0.02 under \texttt{interact}), and the blend NB is again the best
+insurance: it gains wherever a sign restriction gains and loses at most
+0.10 when the theory is wrong. Third, the marginal projection of the
+network forecast behaves exactly like that of the tree forecast: nothing
+changes when the published sorts are right; it costs 0.10--0.13
+(\texttt{size}) and 0.80--0.86 (\texttt{wrong}) when they are not; and
+its restriction test is negative in every replication of those two DGPs.
+Fourth, a soft restriction is not a substitute for a hard one: along a
+typical restricted characteristic the free network's forecast falls
+somewhere for 33\% of audited stocks, and the penalty NS lowers this
+only to 21\%, while the hard networks are monotone up to float rounding.
+
+On these smooth simulated truths the networks beat their tree analogues
+on average (by 0.05 to 0.30 in \(R^2\) on average over cells, depending
+on the pair; 0.09 for N3 against R5), most in small samples, while in a
+few cells the tree is better by at most 0.02, and the free network is at
+best level with ridge regression except under \texttt{interact}. This
+reflects the simulation's nearly additive, smooth truths and should not
+be read as evidence about real data.
+
+\subsection{9.3 JKP factors}\label{jkp-factors}
+
+The factor study of Section 7 is repeated with the networks: same panel,
+signals, signs, expanding window and annual refits, three seeds per
+network (Figure 20).
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\linewidth,height=\textheight,keepaspectratio,alt={Figure 20. Pooled out-of-sample R\^{}2 against each factor's historical average, 1975--2024: networks (orange) against the trees and linear models of Section 7 (blue).}]{../outputs/figures/09_factor_nn_r2.png}
+\caption{Figure 20. Pooled out-of-sample \(R^2\) against each factor's
+historical average, 1975--2024: networks (orange) against the trees and
+linear models of Section 7 (blue).}
+\end{figure}
+
+Unrestricted networks are unstable, like pooled OLS: the free network
+has \(R^2\) 2.1\% in 1975--1999 and −4.0\% in 2000--2024 (OLS: 2.6\% and
+−5.6\%), and it loses to the historical average over the full sample
+(−2.1\%). CT2 rescues every network. Over the full sample every network
+with CT2 does at least as well as the best tree with CT2 (XGBoost,
+0.52\%), and the monotone network with CT2 reaches the highest \(R^2\)
+of all models (1.13\%, Clark--West \(t\) = 3.9, positive for 79\% of the
+factors, against 0.42\% for CT's own per-factor regressions); the
+ranking is not uniform across sub-periods. After publication, when the
+signs were knowable, the CT2 gain is individually significant for three
+of the five networks (Diebold--Mariano \(t\) between −2.7 and −3.4),
+which is not the case for any tree or linear model. The restriction test
+is negative in 1975--1999 for every network (\(t\) between −1.1 and
+−1.4), when CT2 lowers the accuracy of four of the five networks,
+positive in 2000--2024, and negative but insignificant after
+publication. The post-publication gain therefore comes from shrinking
+large negative forecasts (the distance term \(D\)), not from the factors
+earning positive returns when the networks predicted negative ones.
+Imposing CT2 inside the training loss is not better than projecting
+afterwards: about equal for the free network (0.66\% vs 0.62\%, never
+significantly different) and worse for the monotone one (0.76\% vs
+1.13\%, DM \(t\) = 1.8), consistent with the dead gradient below the
+floor. As with trees, a higher \(R^2\) does not make a better
+multi-factor timing portfolio: the timed network portfolios have Sharpe
+ratios of 0.87--1.21 against 1.59 for the historical-average portfolio.
+
+For equal-weighted factors the networks are already strong forecasters
+without any restriction (\(R^2\) 1.45\% against at most 0.53\% for the
+trees). CT2 adds little over the full sample (1.65\%, not significant)
+but is again significant after publication for three of the five
+networks. The partial-monotone restriction does not help (1.34\%) and
+hurts after publication, and CT2 inside the loss is again worse than the
+projection. The pattern is the substitutes logic of Section 7.4: a
+restriction pays where the forecast is still noisy.
+
+\subsection{9.4 What changes with networks, and what does
+not}\label{what-changes-with-networks-and-what-does-not}
+
+Three things change with networks. Every restriction can be imposed
+exactly and cheaply by construction, interactions included. Mixed convex
+and concave units are needed to avoid the convexity trap. And CT2
+matters more, because the networks, especially the monotone ones,
+produce more negative premium forecasts than the trees (N3: 37\% of
+forecasts, 57\% after publication, against 16--21\% for the trees). Two
+things do not change. First, which restriction helps depends on whether
+the truth satisfies it in the sense it encodes (partial, marginal,
+directional), so the bias--variance crossover and the cost of a wrong
+sort reappear exactly. Second, projections after the model keep their
+guarantee and their test whatever the learner. The networks therefore
+strengthen the paper's conclusions rather than change them. Their
+stock-level run on WRDS uses the same pipeline
+(\texttt{06\_wrds\_stock\_ladder.py\ run\ -\/-nn}).
+
+\section{10. Limitations and possible
 remedies}\label{limitations-and-possible-remedies}
 
 \begin{itemize}
@@ -1653,12 +1944,20 @@ remedies}\label{limitations-and-possible-remedies}
   partly because of a regularisation mismatch; the ``es'' mode and tuned
   rungs address this.
 \item
-  \textbf{Software.} The monotonicity audit covers LightGBM 4.7 and
-  XGBoost 3.2. Neural versions (deep lattice networks, You et al.~2017)
-  are discussed but not run.
+  \textbf{Software.} The exact tree audit covers LightGBM 4.7 and
+  XGBoost 3.2; the network audit is a dense grid plus input gradients,
+  not an exact certificate (Section 9).
+\item
+  \textbf{Neural networks.} The networks of Section 9 are tuned only
+  lightly (one architecture, a three-point grid for the Lipschitz bound,
+  one to three seeds against GKX's ten), are trained by non-convex
+  optimisation (so only their post-processed versions inherit
+  Proposition 1), and have no known convergence rates under monotonicity
+  constraints. A GPU run with GKX's full tuning grid on the WRDS panel
+  is the natural next step; the code supports it.
 \end{itemize}
 
-\section{10. Conclusion}\label{conclusion}
+\section{11. Conclusion}\label{conclusion}
 
 Campbell and Thompson's restrictions survive the move to many
 predictors, but only after two clarifications. First, they are
@@ -1687,7 +1986,11 @@ value-weighted factors, non-negativity of the forecast premium improves
 every unrestricted multivariate model, and restrictions behave as
 substitutes: stacking one on an already-restricted model can lower
 accuracy. In portfolios the metric matters --- non-negativity belongs on
-implied premia in the \(\Sigma^{-1}\) metric, not on weights. The
+implied premia in the \(\Sigma^{-1}\) metric, not on weights. Neural
+networks change the implementation, not the logic: every restriction can
+be built into a network exactly, the networks reproduce the trees'
+pattern of gains and losses on the same simulated data, and on the
+factor premia CT2 matters even more for them than for trees. The
 stock-level run will show which of these regularities carry over where
 the stakes are highest.
 
@@ -1773,6 +2076,374 @@ details}\label{appendix-b.-implementation-details}
 \end{itemize}
 
 \section{References}\label{references}
+
+\begin{itemize}
+\tightlist
+\item
+  Agarwal, Rishabh, Melnick, Levi, Frosst, Nicholas, Zhang, Xuezhou,
+  Lengerich, Ben, Caruana, Rich, and Hinton, Geoffrey E. (2021). Neural
+  Additive Models: Interpretable Machine Learning with Neural Nets. In
+  \emph{Advances in Neural Information Processing Systems 34},
+  pp.~4699--4711.
+\item
+  Aït-Sahalia, Yacine and Duarte, Jefferson (2003). Nonparametric Option
+  Pricing under Shape Restrictions. \emph{Journal of Econometrics} 116,
+  9--47.
+\item
+  Amos, Brandon, Xu, Lei, and Kolter, J. Zico (2017). Input Convex
+  Neural Networks. In \emph{Proceedings of the 34th International
+  Conference on Machine Learning, PMLR 70}, pp.~146--155.
+\item
+  Anil, Cem, Lucas, James, and Grosse, Roger (2019). Sorting Out
+  Lipschitz Function Approximation. In \emph{Proceedings of the 36th
+  International Conference on Machine Learning, PMLR 97}, pp.~291--301.
+\item
+  Auguste, Charles, Malory, Sean, and Smirnov, Ivan (2020). A Better
+  Method to Enforce Monotonic Constraints in Regression and
+  Classification Trees. arXiv:2011.00986.
+\item
+  Avramov, Doron, Cheng, Si, and Metzker, Lior (2023). Machine Learning
+  vs.~Economic Restrictions: Evidence from Stock Return Predictability.
+  \emph{Management Science} 69(5), 2587--2619.
+\item
+  Bakaev, Egor, Brunck, Florestan, Hertrich, Christoph, Reichman,
+  Daniel, and Yehudayoff, Amir (2025). On the Depth of Monotone ReLU
+  Neural Networks and ICNNs. arXiv:2505.06169.
+\item
+  Bauschke, Heinz H. and Combettes, Patrick L. (2017). \emph{Convex
+  Analysis and Monotone Operator Theory in Hilbert Spaces}, 2nd
+  ed.~Springer.
+\item
+  Bianchi, Daniele, Büchner, Matthias, and Tamoni, Andrea (2021). Bond
+  Risk Premiums with Machine Learning. \emph{Review of Financial
+  Studies} 34(2), 1046--1089. †
+\item
+  Boyle, James P. and Dykstra, Richard L. (1986). A Method for Finding
+  Projections onto the Intersection of Convex Sets in Hilbert Spaces. In
+  \emph{Advances in Order Restricted Statistical Inference}, pp.~28--47.
+\item
+  Campbell, John Y. and Thompson, Samuel B. (2008). Predicting Excess
+  Stock Returns Out of Sample: Can Anything Beat the Historical
+  Average?. \emph{Review of Financial Studies} 21(4), 1509--1531.
+\item
+  Chang, Chun-Hao, Caruana, Rich, and Goldenberg, Anna (2022). NODE-GAM:
+  Neural Generalized Additive Model for Interpretable Deep Learning. In
+  \emph{International Conference on Learning Representations (ICLR)}.
+\item
+  Chatterjee, Sabyasachi, Guntuboyina, Adityanand, and Sen, Bodhisattva
+  (2015). On Risk Bounds in Isotonic and Other Shape Restricted
+  Regression Problems. \emph{Annals of Statistics} 43(4), 1774--1800.
+\item
+  Chen, Tianqi and Guestrin, Carlos (2016). XGBoost: A Scalable Tree
+  Boosting System. In \emph{Proceedings of the 22nd ACM SIGKDD
+  International Conference on Knowledge Discovery and Data Mining},
+  pp.~785--794.
+\item
+  Chen, Xi, Chernozhukov, Victor, Fernández-Val, Iván, Kostyshak, Scott,
+  and Luo, Ye (2021). Shape-Enforcing Operators for Generic Point and
+  Interval Estimators of Functions. \emph{Journal of Machine Learning
+  Research} 22(220), 1--42.
+\item
+  Chen, Dangxing and Ye, Weicheng (2022). Monotonic Neural Additive
+  Models: Pursuing Regulated Machine Learning Models for Credit Scoring.
+  In \emph{Proceedings of the Third ACM International Conference on AI
+  in Finance (ICAIF)}, pp.~70--78.
+\item
+  Chen, Dangxing and Ye, Weicheng (2023). How to Address Monotonicity
+  for Model Risk Management?. In \emph{Proceedings of the 40th
+  International Conference on Machine Learning, PMLR 202},
+  pp.~5282--5295.
+\item
+  Chen, Luyang, Pelger, Markus, and Zhu, Jason (2024). Deep Learning in
+  Asset Pricing. \emph{Management Science} 70(2), 714--750.
+\item
+  Chernozhukov, Victor, Fernández-Val, Iván, and Galichon, Alfred
+  (2009). Improving Point and Interval Estimators of Monotone Functions
+  by Rearrangement. \emph{Biometrika} 96(3), 559--575. †
+\item
+  Chetverikov, Denis, Santos, Andres, and Shaikh, Azeem M. (2018). The
+  Econometrics of Shape Restrictions. \emph{Annual Review of Economics}
+  10, 31--63.
+\item
+  Clark, Todd E. and West, Kenneth D. (2007). Approximately Normal Tests
+  for Equal Predictive Accuracy in Nested Models. \emph{Journal of
+  Econometrics} 138(1), 291--311.
+\item
+  Daniel, Kent and Moskowitz, Tobias J. (2016). Momentum Crashes.
+  \emph{Journal of Financial Economics} 122(2), 221--247.
+\item
+  Daniels, Hennie and Velikova, Marina (2010). Monotone and Partially
+  Monotone Neural Networks. \emph{IEEE Transactions on Neural Networks}
+  21(6), 906--917.
+\item
+  DeMiguel, Victor, Garlappi, Lorenzo, and Uppal, Raman (2009). Optimal
+  Versus Naive Diversification: How Inefficient Is the 1/N Portfolio
+  Strategy?. \emph{Review of Financial Studies} 22(5), 1915--1953.
+\item
+  Diebold, Francis X. and Mariano, Roberto S. (1995). Comparing
+  Predictive Accuracy. \emph{Journal of Business \& Economic Statistics}
+  13(3), 253--263.
+\item
+  Dugas, Charles, Bengio, Yoshua, Bélisle, François, Nadeau, Claude, and
+  Garcia, René (2009). Incorporating Functional Knowledge in Neural
+  Networks. \emph{Journal of Machine Learning Research} 10, 1239--1262.
+\item
+  Ehsani, Sina and Linnainmaa, Juhani T. (2022). Factor Momentum and the
+  Momentum Factor. \emph{Journal of Finance} 77(3), 1877--1919.
+\item
+  Enouen, James and Liu, Yan (2022). Sparse Interaction Additive
+  Networks via Feature Interaction Detection and Sparse Selection. In
+  \emph{Advances in Neural Information Processing Systems 35},
+  pp.~13908--13920.
+\item
+  Fama, Eugene F. (1976). \emph{Foundations of Finance} Basic Books.
+\item
+  Fang, Zheng and Seo, Juwon (2021). A Projection Framework for Testing
+  Shape Restrictions That Form Convex Cones. \emph{Econometrica} 89(5),
+  2439--2458.
+\item
+  Farrell, Max H., Liang, Tengyuan, and Misra, Sanjog (2021). Deep
+  Neural Networks for Estimation and Inference. \emph{Econometrica}
+  89(1), 181--213.
+\item
+  Feng, Guanhao, He, Jingyu, Polson, Nicholas G., and Xu, Jianeng
+  (2024). Deep Learning in Characteristics-Sorted Factor Models.
+  \emph{Journal of Financial and Quantitative Analysis} 59(7),
+  3001--3036.
+\item
+  Freyberger, Joachim, Neuhierl, Andreas, and Weber, Michael (2020).
+  Dissecting Characteristics Nonparametrically. \emph{Review of
+  Financial Studies} 33(5), 2326--2377.
+\item
+  Friedman, Jerome H. (2001). Greedy Function Approximation: A Gradient
+  Boosting Machine. \emph{Annals of Statistics} 29(5), 1189--1232.
+\item
+  Garcia, René and Gençay, Ramazan (2000). Pricing and Hedging
+  Derivative Securities with Neural Networks and a Homogeneity Hint.
+  \emph{Journal of Econometrics} 94(1--2), 93--115.
+\item
+  Geertsema, Paul (2026). (LightGBM on the JKP common-task data; title
+  to verify). to verify: specification as implemented in the project
+  notebook. †
+\item
+  Goldstein, Alex, Kapelner, Adam, Bleich, Justin, and Pitkin, Emil
+  (2015). Peeking Inside the Black Box: Visualizing Statistical Learning
+  with Plots of Individual Conditional Expectation. \emph{Journal of
+  Computational and Graphical Statistics} 24(1), 44--65.
+\item
+  Goyal, Amit, Welch, Ivo, and Zafirov, Athanasse (2024). A
+  Comprehensive 2022 Look at the Empirical Performance of Equity Premium
+  Prediction. \emph{Review of Financial Studies} 37(11), 3490--3557.
+\item
+  Grinold, Richard C. (1989). The Fundamental Law of Active Management.
+  \emph{Journal of Portfolio Management} 15(3), 30--37.
+\item
+  Gu, Shihao, Kelly, Bryan, and Xiu, Dacheng (2020). Empirical Asset
+  Pricing via Machine Learning. \emph{Review of Financial Studies}
+  33(5), 2223--2273.
+\item
+  Gu, Shihao, Kelly, Bryan, and Xiu, Dacheng (2021). Autoencoder Asset
+  Pricing Models. \emph{Journal of Econometrics} 222(1), 429--450.
+\item
+  Guntuboyina, Adityanand and Sen, Bodhisattva (2018). Nonparametric
+  Shape-Restricted Regression. \emph{Statistical Science} 33(4),
+  568--594.
+\item
+  Gupta, Maya, Cotter, Andrew, Pfeifer, Jan, Voevodski, Konstantin,
+  Canini, Kevin, Mangylov, Alexander, Moczydlowski, Wojciech, and van
+  Esbroeck, Alexander (2016). Monotonic Calibrated Interpolated Look-Up
+  Tables. \emph{Journal of Machine Learning Research} 17(109), 1--47.
+\item
+  Gupta, Tarun and Kelly, Bryan (2019). Factor Momentum Everywhere.
+  \emph{Journal of Portfolio Management} 45(3), 13--36.
+\item
+  Gupta, Akhil, Shukla, Naman, Marla, Lavanya, Kolbeinsson, Arinbjörn,
+  and Yellepeddi, Kartik (2019). How to Incorporate Monotonicity in Deep
+  Networks While Preserving Flexibility?. arXiv:1909.10662 (NeurIPS 2019
+  Workshop on Machine Learning with Guarantees).
+\item
+  Haddad, Valentin, Kozak, Serhiy, and Santosh, Shrihari (2020). Factor
+  Timing. \emph{Review of Financial Studies} 33(5), 1980--2018.
+\item
+  Han, Qiyang, Wang, Tengyao, Chatterjee, Sabyasachi, and Samworth,
+  Richard J. (2019). Isotonic Regression in General Dimensions.
+  \emph{Annals of Statistics} 47(5), 2440--2471.
+\item
+  Harvey, Campbell R., Liu, Yan, and Zhu, Heqing (2016). \ldots{} and
+  the Cross-Section of Expected Returns. \emph{Review of Financial
+  Studies} 29(1), 5--68.
+\item
+  Hellum, Oliver, Jensen, Theis Ingerslev, Kelly, Bryan, and Pedersen,
+  Lasse Heje (2025). The Power of the Common Task Framework. SSRN
+  working paper 5242901.
+\item
+  Hillebrand, Eric, Lee, Tae-Hwy, and Medeiros, Marcelo C. (2014).
+  Bagging Constrained Equity Premium Predictors. University of
+  California, Riverside, Department of Economics CREATES RP 2012-41;
+  publication outlet to verify. †
+\item
+  Hoedt, Pieter-Jan and Klambauer, Günter (2023). Principled Weight
+  Initialisation for Input-Convex Neural Networks. In \emph{Advances in
+  Neural Information Processing Systems 36}.
+\item
+  Igel, Christian (2024). Smooth Min-Max Monotonic Networks. In
+  \emph{Proceedings of the 41st International Conference on Machine
+  Learning, PMLR 235}, pp.~20908--20923.
+\item
+  Jagannathan, Ravi and Ma, Tongshu (2003). Risk Reduction in Large
+  Portfolios: Why Imposing the Wrong Constraints Helps. \emph{Journal of
+  Finance} 58(4), 1651--1683.
+\item
+  Jensen, Theis Ingerslev, Kelly, Bryan, and Pedersen, Lasse Heje
+  (2023). Is There a Replication Crisis in Finance?. \emph{Journal of
+  Finance} 78(5), 2465--2518.
+\item
+  Ke, Guolin, Meng, Qi, Finley, Thomas, Wang, Taifeng, Chen, Wei, Ma,
+  Weidong, Ye, Qiwei, and Liu, Tie-Yan (2017). LightGBM: A Highly
+  Efficient Gradient Boosting Decision Tree. In \emph{Advances in Neural
+  Information Processing Systems 30}.
+\item
+  Kelly, Bryan, Malamud, Semyon, and Zhou, Kangying (2024). The Virtue
+  of Complexity in Return Prediction. \emph{Journal of Finance} 79(1),
+  459--503.
+\item
+  Kim, Hyunho and Lee, Jong-Seok (2024). Scalable Monotonic Neural
+  Networks. In \emph{International Conference on Learning
+  Representations (ICLR)}.
+\item
+  Kozak, Serhiy, Nagel, Stefan, and Santosh, Shrihari (2020). Shrinking
+  the Cross-Section. \emph{Journal of Financial Economics} 135(2),
+  271--292.
+\item
+  Ledoit, Olivier and Wolf, Michael (2004). A Well-Conditioned Estimator
+  for Large-Dimensional Covariance Matrices. \emph{Journal of
+  Multivariate Analysis} 88(2), 365--411.
+\item
+  Ledoit, Olivier and Wolf, Michael (2008). Robust Performance
+  Hypothesis Testing with the Sharpe Ratio. \emph{Journal of Empirical
+  Finance} 15(5), 850--859.
+\item
+  Lee, Tae-Hwy, Tu, Yundong, and Ullah, Aman (2014). Nonparametric and
+  Semiparametric Regressions Subject to Monotonicity Constraints:
+  Estimation and Forecasting. \emph{Journal of Econometrics} 182(1),
+  196--210.
+\item
+  Li, Jiahan and Tsiakas, Ilias (2017). Equity Premium Prediction: The
+  Role of Economic and Statistical Constraints. \emph{Journal of
+  Financial Markets} 36, 56--75.
+\item
+  Li, Kai, Li, Yingying, Lyu, Changlei, and Yu, Jialin (2025). How to
+  Dominate the Historical Average. \emph{Review of Financial Studies}
+  38(10), 3086--3116.
+\item
+  Liu, Xingchao, Han, Xing, Zhang, Na, and Liu, Qiang (2020). Certified
+  Monotonic Neural Networks. In \emph{Advances in Neural Information
+  Processing Systems 33}, pp.~15427--15438.
+\item
+  Lou, Yin, Caruana, Rich, Gehrke, Johannes, and Hooker, Giles (2013).
+  Accurate Intelligible Models with Pairwise Interactions. In
+  \emph{Proceedings of the 19th ACM SIGKDD International Conference on
+  Knowledge Discovery and Data Mining}.
+\item
+  Mammen, Enno (1991). Estimating a Smooth Monotone Regression Function.
+  \emph{Annals of Statistics} 19(2), 724--740. †
+\item
+  Mammen, Enno and Yu, Kyusang (2007). Additive Isotone Regression. In
+  \emph{Asymptotics: Particles, Processes and Inverse Problems, IMS
+  Lecture Notes--Monograph Series 55}, pp.~179--195.
+\item
+  McLean, R. David and Pontiff, Jeffrey (2016). Does Academic Research
+  Destroy Stock Return Predictability?. \emph{Journal of Finance} 71(1),
+  5--32.
+\item
+  Mikulincer, Dan and Reichman, Daniel (2022). Size and Depth of
+  Monotone Neural Networks: Interpolation and Approximation. In
+  \emph{Advances in Neural Information Processing Systems 35}.
+\item
+  Milani Fard, Mahdi, Canini, Kevin, Cotter, Andrew, Pfeifer, Jan, and
+  Gupta, Maya (2016). Fast and Flexible Monotonic Functions with
+  Ensembles of Lattices. In \emph{Advances in Neural Information
+  Processing Systems 29}, pp.~2919--2927.
+\item
+  Monteiro, João, Ahmed, Mohamed Osama, Hajimirsadeghi, Hossein, and
+  Mori, Greg (2022). Monotonicity Regularization: Improved Penalties and
+  Novel Applications to Disentangled Representation Learning and Robust
+  Classification. In \emph{Proceedings of the 38th Conference on
+  Uncertainty in Artificial Intelligence, PMLR 180}, pp.~1381--1391.
+\item
+  Moreira, Alan and Muir, Tyler (2017). Volatility-Managed Portfolios.
+  \emph{Journal of Finance} 72(4), 1611--1644.
+\item
+  Nagel, Stefan (2025). Seemingly Virtuous Complexity in Return
+  Prediction. NBER Working Paper 34104.
+\item
+  Newey, Whitney K. and West, Kenneth D. (1987). A Simple, Positive
+  Semi-Definite, Heteroskedasticity and Autocorrelation Consistent
+  Covariance Matrix. \emph{Econometrica} 55(3), 703--708.
+\item
+  Nolte, Niklas, Kitouni, Ouail, and Williams, Mike (2023). Expressive
+  Monotonic Neural Networks. In \emph{International Conference on
+  Learning Representations (ICLR)}.
+\item
+  Pettenuzzo, Davide, Timmermann, Allan, and Valkanov, Rossen (2014).
+  Forecasting Stock Returns under Economic Constraints. \emph{Journal of
+  Financial Economics} 114(3), 517--553.
+\item
+  Radenovic, Filip, Dubey, Abhimanyu, and Mahajan, Dhruv (2022). Neural
+  Basis Models for Interpretability. In \emph{Advances in Neural
+  Information Processing Systems 35}, pp.~8414--8426.
+\item
+  Rapach, David E., Strauss, Jack K., and Zhou, Guofu (2010).
+  Out-of-Sample Equity Premium Prediction: Combination Forecasts and
+  Links to the Real Economy. \emph{Review of Financial Studies} 23(2),
+  821--862.
+\item
+  Runje, Davor and Shankaranarayana, Sharath M. (2023). Constrained
+  Monotonic Neural Networks. In \emph{Proceedings of the 40th
+  International Conference on Machine Learning, PMLR 202},
+  pp.~29338--29353.
+\item
+  Sartor, Davide, Sinigaglia, Alberto, and Susto, Gian Antonio (2025).
+  Advancing Constrained Monotonic Neural Networks: Achieving Universal
+  Approximation Beyond Bounded Activations. In \emph{Proceedings of the
+  42nd International Conference on Machine Learning (ICML)}.
+\item
+  Schmidt-Hieber, Johannes (2020). Nonparametric Regression Using Deep
+  Neural Networks with ReLU Activation Function. \emph{Annals of
+  Statistics} 48(4), 1875--1897.
+\item
+  Sill, Joseph and Abu-Mostafa, Yaser S. (1997). Monotonicity Hints. In
+  \emph{Advances in Neural Information Processing Systems 9},
+  pp.~634--640.
+\item
+  Sill, Joseph (1998). Monotonic Networks. In \emph{Advances in Neural
+  Information Processing Systems 10}, pp.~661--667.
+\item
+  Sivaraman, Aishwarya, Farnadi, Golnoosh, Millstein, Todd, and Van den
+  Broeck, Guy (2020). Counterexample-Guided Learning of Monotonic Neural
+  Networks. In \emph{Advances in Neural Information Processing Systems
+  33}, pp.~11936--11948.
+\item
+  Tsang, Michael, Cheng, Dehua, and Liu, Yan (2018). Detecting
+  Statistical Interactions from Neural Network Weights. In
+  \emph{International Conference on Learning Representations (ICLR)}.
+\item
+  Wehenkel, Antoine and Louppe, Gilles (2019). Unconstrained Monotonic
+  Neural Networks. In \emph{Advances in Neural Information Processing
+  Systems 32}, pp.~1543--1553.
+\item
+  Welch, Ivo and Goyal, Amit (2008). A Comprehensive Look at the
+  Empirical Performance of Equity Premium Prediction. \emph{Review of
+  Financial Studies} 21(4), 1455--1508.
+\item
+  Yang, Zebin, Zhang, Aijun, and Sudjianto, Agus (2021). GAMI-Net: An
+  Explainable Neural Network Based on Generalized Additive Models with
+  Structured Interactions. \emph{Pattern Recognition} 120, 108192.
+\item
+  You, Seungil, Ding, David, Canini, Kevin, Pfeifer, Jan, and Gupta,
+  Maya (2017). Deep Lattice Networks and Partial Monotonic Functions. In
+  \emph{Advances in Neural Information Processing Systems 30}.
+\end{itemize}
 
 † Reference details to be verified before submission.
 

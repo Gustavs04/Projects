@@ -13,6 +13,7 @@ handed to pandoc is converted back to pandoc's $...$ and $$...$$ by `to_pandoc`.
 """
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 import unicodedata
@@ -35,26 +36,47 @@ def _braced(s, i):
     raise ValueError("unbalanced braces in the bibliography")
 
 
+def _quoted(s, i):
+    """s[i] == '"': return (content, index after the closing quote); quotes inside braces
+    do not close the value."""
+    depth, j = 0, i + 1
+    while j < len(s):
+        depth += {"{": 1, "}": -1}.get(s[j], 0)
+        if s[j] == '"' and depth == 0:
+            return s[i + 1:j], j + 1
+        j += 1
+    raise ValueError("unclosed quoted value in the bibliography")
+
+
+ENTRY = re.compile(r"@(\w+)\s*\{")
+FIELD = re.compile(r"\s*,?\s*([\w-]+)\s*=\s*")
+
+
 def bib_entries(path):
-    """(kind, key, fields) for every entry; brace-matched, so entries may close on the
-    same line as their last field. Inner braces (e.g. {ReLU}) are dropped."""
+    """(kind, key, fields) for every entry, read in order: each entry is brace-matched (so
+    it may close on the same line as its last field) and the search for the next one
+    starts after it. @string, @comment and @preamble are skipped; values may be {braced},
+    "quoted" (with braces inside) or bare. Inner braces (e.g. {ReLU}) are dropped."""
     txt = "\n".join(l for l in Path(path).read_text().splitlines() if not l.lstrip().startswith("%"))
-    out = []
-    for m in re.finditer(r"@(\w+)\s*\{", txt):
-        body, _ = _braced(txt, m.end() - 1)
+    out, pos = [], 0
+    while m := ENTRY.search(txt, pos):
+        body, pos = _braced(txt, m.end() - 1)
+        kind = m.group(1).lower()
+        if kind in ("string", "comment", "preamble"):
+            continue
         key, _, rest = body.partition(",")
         f, i = {}, 0
-        for fm in re.finditer(r"(\w+)\s*=\s*", rest):
-            if fm.start() < i:
-                continue
+        while (fm := FIELD.match(rest, i)) and fm.end() < len(rest):
             j = fm.end()
             if rest[j] == "{":
                 val, i = _braced(rest, j)
+            elif rest[j] == '"':
+                val, i = _quoted(rest, j)
             else:
-                v = re.match(r'"([^"]*)"|([^,]+)', rest[j:])
-                val, i = (v.group(1) or v.group(2) or "").strip(), j + v.end()
+                v = re.match(r"[^,\s]+", rest[j:])
+                val, i = v.group(0), j + v.end()
             f[fm.group(1).lower()] = " ".join(val.replace("{", "").replace("}", "").split())
-        out.append((m.group(1).lower(), key.strip(), f))
+        out.append((kind, key.strip(), f))
     return out
 
 
@@ -142,11 +164,29 @@ def assemble() -> str:
     return doc
 
 
+def _github_math():
+    spec = importlib.util.spec_from_file_location("github_math", ROOT / "scripts" / "tools" / "github_math.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def to_pandoc(md: str) -> str:
-    """GitHub's maths forms -> pandoc's: $`x`$ -> $x$ and ```math fences -> $$ blocks."""
-    md = re.sub(r"\$`(.+?)`\$", lambda m: "$" + m.group(1) + "$", md)
-    return re.sub(r"^([ \t]*)```math[ \t]*\n(.*?)\n[ \t]*```[ \t]*$",
-                  lambda m: m.group(1) + "$$\n" + m.group(2) + "\n" + m.group(1) + "$$", md, flags=re.S | re.M)
+    """GitHub's maths forms -> pandoc's: $`x`$ -> $x$ and ```math fences -> $$ blocks.
+    Code fences and `code spans` are left as they are (the same parser as github_math)."""
+    gm = _github_math()
+    inline = lambda m: "$" + m.group(1).strip() + "$"
+    lines, out = md.split("\n"), []
+    for kind, a, b in gm._iter_blocks(lines):
+        if kind == "math":
+            indent = re.match(r"[ \t]*", lines[a]).group(0)
+            out += [indent + "$$", *lines[a + 1:b], indent + "$$"]
+        elif kind == "text":
+            out.append("".join(chunk if code else gm.INLINE_CODE_FORM.sub(inline, chunk)
+                               for code, chunk in gm._split_code_spans(lines[a])))
+        else:
+            out.extend(lines[a:b + 1])
+    return "\n".join(out)
 
 
 def build():

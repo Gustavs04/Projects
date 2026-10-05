@@ -12,7 +12,7 @@ they still help, and is there a smarter way?
 
 | | |
 |---|---|
-| Paper (draft, 34 pp.) | PDF [`paper/paper.pdf`](paper/paper.pdf) · [`paper/paper.md`](paper/paper.md) · Word [`paper/paper.docx`](paper/paper.docx) · LaTeX [`paper/paper.tex`](paper/paper.tex) |
+| Paper (draft, 47 pp.) | PDF [`paper/paper.pdf`](paper/paper.pdf) · [`paper/paper.md`](paper/paper.md) · Word [`paper/paper.docx`](paper/paper.docx) · LaTeX [`paper/paper.tex`](paper/paper.tex) |
 | One-page brief for the supervisor | [`docs/BRIEF.md`](docs/BRIEF.md) |
 | Theory with proofs | [`docs/THEORY.md`](docs/THEORY.md) |
 | Neural networks: how the restrictions are built into a network, theory and evidence | [`docs/NEURAL_NETS.md`](docs/NEURAL_NETS.md) |
