@@ -4,7 +4,7 @@
 sign; CT2: forecast premium ≥ 0) be imposed on ML models with many interacting
 predictors (LightGBM/XGBoost), do they help, and is there a smarter way?
 
-**Answer in five lines.**
+**Answer in six points.**
 
 1. Both CT restrictions are *projections onto convex cones*. If the truth satisfies
    the restriction, projecting any forecast onto it lowers the squared error in
@@ -28,6 +28,12 @@ predictors (LightGBM/XGBoost), do they help, and is there a smarter way?
 5. Portfolio non-negativity: theory signs premia, not weights. The CT-consistent
    restriction is on implied premia in the Σ⁻¹ metric (Prop. 4); w ≥ 0 is a statistical
    regulariser whose effect flips with the setup (helped here, hurt in the update).
+6. Neural networks (the professor's suggestion) can impose every rung by construction:
+   non-negative weights after restricted inputs (partial sign with interactions),
+   monotone additive paths, a Lipschitz construction, theme coordinates; projections
+   and CT2 apply after any network. Pitfalls: non-negative weights + ReLU only fit
+   convex shapes (mixed units fix it); CT2 inside the loss is not the CT2 projection.
+   Details: `docs/NEURAL_NETS.md`. <!-- NN-BRIEF-RESULT -->
 
 **Evidence produced (public JKP data + simulation).**
 

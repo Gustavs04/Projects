@@ -5,6 +5,11 @@ docs/references.bib so the paper and the bibliography cannot drift apart.
 
     python paper/build.py
 Requires: pypandoc_binary (bundles pandoc), playwright (uses the system Chromium).
+
+The sources are written so that GitHub renders them too: inline maths as $`...`$,
+display maths in ```math fences, figures as ../../outputs/figures/... (relative to
+paper/src/). paper.md keeps the GitHub forms (with paths relative to paper/); the copy
+handed to pandoc is converted back to pandoc's $...$ and $$...$$ by `to_pandoc`.
 """
 from __future__ import annotations
 
@@ -110,9 +115,18 @@ def assemble() -> str:
     return doc
 
 
+def to_pandoc(md: str) -> str:
+    """GitHub's maths forms -> pandoc's: $`x`$ -> $x$ and ```math fences -> $$ blocks."""
+    md = re.sub(r"\$`(.+?)`\$", lambda m: "$" + m.group(1) + "$", md)
+    return re.sub(r"^([ \t]*)```math[ \t]*\n(.*?)\n[ \t]*```[ \t]*$",
+                  lambda m: m.group(1) + "$$\n" + m.group(2) + "\n" + m.group(1) + "$$", md, flags=re.S | re.M)
+
+
 def build():
     full = assemble().rstrip() + "\n\n" + references_md()
+    full = full.replace("](../../outputs/", "](../outputs/")  # paths relative to paper/
     (HERE / "paper.md").write_text(full)
+    full = to_pandoc(full)
     css = HERE / "paper.css"
     css.write_text(CSS)
     os.chdir(HERE)

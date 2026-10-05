@@ -8,3 +8,4 @@ __pycache__/
 outputs/cache/
 outputs/wrds_smoke_data/
 outputs/wrds/
+outputs/logs/*.out

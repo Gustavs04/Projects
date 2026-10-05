@@ -10,10 +10,10 @@ for every factor.
 ## 7.1 Design
 
 Assets are the 153 US factors (capped value weights, 1926–2024). The target is
-the next-month return $r_{j,t+1}$; the benchmark is the expanding historical
-average $HA_{j,t}$ (CT's benchmark). Ten predictors are available from public data:
+the next-month return $`r_{j,t+1}`$; the benchmark is the expanding historical
+average $`HA_{j,t}`$ (CT's benchmark). Ten predictors are available from public data:
 the factor's own 1-month and 12-month returns (sign +; factor momentum, Gupta and
-Kelly, 2019; Ehsani and Linnainmaa, 2022), its return from $t-59$ to $t-12$, its
+Kelly, 2019; Ehsani and Linnainmaa, 2022), its return from $`t-59`$ to $`t-12`$, its
 36-month volatility, the 12-month return of its JKP theme (+), dummies for the
 period after the original paper's publication and after its sample (−; McLean and
 Pontiff, 2016), the market's 12-month return and volatility, and the HA itself
@@ -21,7 +21,7 @@ Pontiff, 2016), the market's 12-month return and volatility, and the HA itself
 expanding windows. We consider (i) CT exactly: per-factor univariate regressions
 for each predictor, re-estimated monthly, unrestricted / CT1 / CT1+CT2, combined
 with equal weights (Rapach et al., 2010); and (ii) pooled panel models of the
-volatility-scaled deviation $(r_{j,t+1}-HA_{j,t})/\hat\sigma_{j,t}$ refitted every
+volatility-scaled deviation $`(r_{j,t+1}-HA_{j,t})/\hat\sigma_{j,t}`$ refitted every
 January: OLS, sign-restricted least squares, LightGBM free / monotone / additive /
 additive+monotone and XGBoost free / monotone, early-stopped on the last 20% of
 training months, each with and without CT2. Hyper-parameters were fixed before
@@ -29,7 +29,7 @@ looking at out-of-sample results (no tuning on 1975–2024).
 
 ## 7.2 Forecast accuracy
 
-| model | 1975–2024 | 1975–1999 | 2000–2024 | post-publication | CW $t$ (full) | share of factors $R^2>0$ |
+| model | 1975–2024 | 1975–1999 | 2000–2024 | post-publication | CW $`t`$ (full) | share of factors $`R^2>0`$ |
 |---|---|---|---|---|---|---|
 | zero forecast | −0.58 | −1.11 | −0.34 | −0.02 | | 0.37 |
 | TS-CT unrestricted | 0.08 | 0.97 | −0.33 | 0.31 | 0.69 | 0.62 |
@@ -51,36 +51,36 @@ looking at out-of-sample results (no tuning on 1975–2024).
 | XGBoost monotone | −0.41 | 1.41 | −1.26 | −0.53 | 1.71 | 0.50 |
 | XGBoost monotone + CT2 | −0.03 | 1.12 | −0.55 | −0.14 | 2.07 | 0.58 |
 
-: @TABCAP:factor_r2 Pooled out-of-sample $R^2$ (%) against each factor's historical average; Clark–West $t$ on the cross-factor monthly average of the adjusted loss differential. The post-publication sample (37% of observations) is where a real-time investor knew the sign. Source: `outputs/tables/factor_ct_forecasts.csv`.
+: @TABCAP:factor_r2 Pooled out-of-sample $`R^2`$ (%) against each factor's historical average; Clark–West $`t`$ on the cross-factor monthly average of the adjusted loss differential. The post-publication sample (37% of observations) is where a real-time investor knew the sign. Source: `outputs/tables/factor_ct_forecasts.csv`.
 
 Four results stand out.
 
 *CT replicates on factor premia.* For the literal CT procedure the out-of-sample
-$R^2$ rises from 0.08% (unrestricted) to 0.14% (CT1) and 0.42% (CT1+CT2), the
-Clark–West statistic from 0.7 to 2.3, and the share of factors whose own $R^2$ is
+$`R^2`$ rises from 0.08% (unrestricted) to 0.14% (CT1) and 0.42% (CT1+CT2), the
+Clark–West statistic from 0.7 to 2.3, and the share of factors whose own $`R^2`$ is
 positive from 62% to 82%. The ordering is the same as CT's for the equity
 premium.
 
 *CT2 helps every multivariate model (capped value weights).* Truncating negative premium forecasts
-raises the full-sample $R^2$ of all eight pooled models, by between 0.2 (XGBoost)
+raises the full-sample $`R^2`$ of all eight pooled models, by between 0.2 (XGBoost)
 and 3.3 percentage points (OLS, from −2.98% to +0.29%), and does so again in the
 post-publication sample, where the signs were knowable in real time and the
 look-ahead in the factor signs is absent. Proposition 1 predicts exactly this if
 conditional factor premia are non-negative. The restriction test of Corollary 2
-($2r_{t+1}|f_t|\mathbf 1\{f_t<0\}$) is positive in 2000–2024 for most models
-($t$ up to 1.3) but **negative in 1975–1999** for every model ($t$ between −0.4 and
+($`2r_{t+1}|f_t|\mathbf 1\{f_t<0\}`$) is positive in 2000–2024 for most models
+($`t`$ up to 1.3) but **negative in 1975–1999** for every model ($`t`$ between −0.4 and
 −1.6): before most anomalies were published, the months in which the models
 predicted negative premia did tend to have negative returns. CT2 then costs
-accuracy — e.g. the pooled OLS $R^2$ falls from 2.59% to 1.42% in 1975–1999. This is
+accuracy — e.g. the pooled OLS $`R^2`$ falls from 2.59% to 1.42% in 1975–1999. This is
 the bias side of Proposition 1, and it is consistent with time-varying, sometimes
 negative conditional premia (Daniel and Moskowitz, 2016, for momentum).
 
 *But no single CT2 gain is statistically significant.* A Diebold–Mariano test on
 the monthly cross-factor average of the loss differential (restricted minus
-unrestricted) gives $t$-statistics between −1.4 and −0.5 in the full sample and
+unrestricted) gives $`t`$-statistics between −1.4 and −0.5 in the full sample and
 between −1.4 and +0.1 in the post-publication sample (`factor_ct2_dm_tests.csv`;
 negative favours CT2). The month-weighted test can disagree in sign with the
-observation-weighted $R^2$ when later months contain more factors (XGBoost free in
+observation-weighted $`R^2`$ when later months contain more factors (XGBoost free in
 the post-publication sample). The evidence for CT2 is the consistency of the
 improvement across nine models and the theory that predicts it, not any single
 test. Against the historical average, the Clark–West statistic exceeds 1.9 for
@@ -95,15 +95,15 @@ pooled partial slopes rarely contradict the signs). With ten predictors that are
 mostly unsigned, the partial restriction has little to work with; what matters is
 CT2.
 
-*Predictability has declined.* Every model has a positive $R^2$ in 1975–1999 and
+*Predictability has declined.* Every model has a positive $`R^2`$ in 1975–1999 and
 most are negative in 2000–2024 without CT2, in line with post-publication decay.
 
-![Pooled out-of-sample $R^2$ against each factor's historical average, 1975–2024. Green bars carry an economic restriction.](../outputs/figures/04_factor_r2.png){width=75%}
+![Pooled out-of-sample $`R^2`$ against each factor's historical average, 1975–2024. Green bars carry an economic restriction.](../../outputs/figures/04_factor_r2.png){width=75%}
 
 ## 7.3 Economic value
 
-For each factor we form CT's mean–variance timer ($\gamma=3$, weights
-$f_t/(\gamma\hat\sigma^2_t)$ restricted to $[0,1.5]$) and compare it with the same
+For each factor we form CT's mean–variance timer ($`\gamma=3`$, weights
+$`f_t/(\gamma\hat\sigma^2_t)`$ restricted to $`[0,1.5]`$) and compare it with the same
 investor using the historical average. Median certainty-equivalent gains are
 positive for every model: 20–25 bp per year for the CT regressions, 44–49 bp for
 the pooled linear models and 17–58 bp for the tree models, with 61–72% of factors
@@ -113,9 +113,9 @@ effect on this metric — CT's own portfolio constraint is CT2. Second, a differ
 use of the same forecasts — weights proportional to forecast over variance across
 all 153 factors — produces Sharpe ratios *below* the portfolio that uses the
 historical averages (1.59 per year): the best timed portfolio (CT1+CT2) reaches
-1.51 (difference −0.08, $t=-1.0$) and the tree models 0.97–1.18. Positive $R^2$ at
+1.51 (difference −0.08, $`t=-1.0`$) and the tree models 0.97–1.18. Positive $`R^2`$ at
 the factor level does not automatically become a better multi-factor portfolio,
-echoing Kelly, Malamud and Zhou (2024) on the gap between $R^2$ and portfolio
+echoing Kelly, Malamud and Zhou (2024) on the gap between $`R^2`$ and portfolio
 performance; CT2 narrows the gap for every model (e.g. LightGBM 0.97 → 1.12).
 
 | model | median CE gain (bp/yr) | share of factors with gain | mean SR of timer | mean SR of HA timer |
@@ -131,9 +131,9 @@ performance; CT2 narrows the gap for every model (e.g. LightGBM 0.97 → 1.12).
 | XGBoost free | 43 | 0.67 | 0.36 | 0.27 |
 | XGBoost monotone | 58 | 0.69 | 0.39 | 0.27 |
 
-: @TABCAP:factor_econ Economic value of the per-factor timers relative to the historical-average timer (CT's investor, $\gamma=3$, weights in $[0,1.5]$). Source: `outputs/tables/factor_ct_economic.csv`.
+: @TABCAP:factor_econ Economic value of the per-factor timers relative to the historical-average timer (CT's investor, $`\gamma=3`$, weights in $`[0,1.5]`$). Source: `outputs/tables/factor_ct_economic.csv`.
 
-![Per factor: out-of-sample $R^2$ and the Sharpe-ratio gain of the CT timer over the HA timer, with CT's mapping.](../outputs/figures/04_factor_r2_vs_sharpe.png){width=60%}
+![Per factor: out-of-sample $`R^2`$ and the Sharpe-ratio gain of the CT timer over the HA timer, with CT's mapping.](../../outputs/figures/04_factor_r2_vs_sharpe.png){width=60%}
 
 ## 7.4 Robustness: equal-weighted factors
 
@@ -151,18 +151,18 @@ therefore state conditionally.
 | XGBoost monotone → + CT2 | −0.41 → −0.03 | −0.53 → −0.14 | 0.53 → 0.22 | 0.75 → 0.28 |
 | LightGBM additive+monotone → + CT2 | −0.31 → −0.03 | −0.29 → −0.10 | 0.14 → 0.01 | 0.70 → 0.51 |
 
-: @TABCAP:factor_ew Out-of-sample $R^2$ (%) against the historical average, capped value-weighted versus equal-weighted JKP factors. Source: `factor_ct_forecasts.csv`, `factor_ct_forecasts_ew.csv`.
+: @TABCAP:factor_ew Out-of-sample $`R^2`$ (%) against the historical average, capped value-weighted versus equal-weighted JKP factors. Source: `factor_ct_forecasts.csv`, `factor_ct_forecasts_ew.csv`.
 
 First, equal-weighted premia are more predictable (the unrestricted CT regressions
 reach 0.8%), and the literal CT restrictions no longer add anything. Second, the
 partial monotone restriction now *helps* every tree model (LightGBM −0.83% →
 +0.26%, XGBoost −0.14% → +0.53%). Third, CT2 still improves every *unrestricted*
-model in both weightings and samples, but it lowers the $R^2$ of the
+model in both weightings and samples, but it lowers the $`R^2`$ of the
 already-monotone models in the equal-weighted data. Here the restriction test of
 Corollary 2 rejects: when the monotone models predict a negative premium, the
-equal-weighted factor does tend to lose money ($t=-2.4$ for LightGBM and $-2.1$ for
-XGBoost in the post-publication sample; in 1975–1999 the test is between $-2.1$ and
-$-3.5$ for every tree model). The test has power exactly where the restriction is
+equal-weighted factor does tend to lose money ($`t=-2.4`$ for LightGBM and $`-2.1`$ for
+XGBoost in the post-publication sample; in 1975–1999 the test is between $`-2.1`$ and
+$`-3.5`$ for every tree model). The test has power exactly where the restriction is
 costly. Restrictions behave as substitutes: once one restriction has
 removed the variance, a second one mostly adds bias. The robust conclusion is the
 conditional one the theory predicts: a restriction helps when the forecast it is
@@ -180,51 +180,51 @@ a mean–variance investor in all 153 factors (complete since 1972; expanding-wi
 historical means and Ledoit–Wolf covariance; monthly rebalancing; out of sample
 1990–2024; unit gross exposure):
 
-* **W+** — tangency portfolio with $w\ge0$ (a restriction on weights; computed
+* **W+** — tangency portfolio with $`w\ge0`$ (a restriction on weights; computed
   exactly as an NNLS problem);
-* **M+** — truncate each estimated premium at zero, then $w=\hat\Sigma^{-1}\max(\hat\mu,0)$
+* **M+** — truncate each estimated premium at zero, then $`w=\hat\Sigma^{-1}\max(\hat\mu,0)`$
   (CT2 coordinate by coordinate);
-* **MΣ+** — project $\hat\mu$ onto $\{m\ge0\}$ in the $\hat\Sigma^{-1}$ metric, then
-  $w=\hat\Sigma^{-1}m^\star$. Because the tangency portfolio's Sharpe ratio is the
-  $\Sigma^{-1}$-cosine between estimated and true premia, this is the projection to
+* **MΣ+** — project $`\hat\mu`$ onto $`\{m\ge0\}`$ in the $`\hat\Sigma^{-1}`$ metric, then
+  $`w=\hat\Sigma^{-1}m^\star`$. Because the tangency portfolio's Sharpe ratio is the
+  $`\Sigma^{-1}`$-cosine between estimated and true premia, this is the projection to
   which Corollary 1 applies: if all true premia are non-negative it cannot lower the
   population Sharpe ratio (Proposition 4). Equivalently, it is mean–variance subject
-  to non-negative *implied* premia $\hat\Sigma w\ge0$.
+  to non-negative *implied* premia $`\hat\Sigma w\ge0`$.
 
 We add an "economically motivated" ridge shrinkage of the SDF coefficients,
-$w=(\hat\Sigma+\lambda\,\bar\sigma^2 I)^{-1}\hat\mu$, which penalises implausibly
+$`w=(\hat\Sigma+\lambda\,\bar\sigma^2 I)^{-1}\hat\mu`$, which penalises implausibly
 large Sharpe ratios in the spirit of Kozak, Nagel and Santosh (2020), and repeat
 everything with the time-varying premium forecasts of Section 7.2.
 
-| portfolio | SR | ΔSR vs tangency | $t$ |
+| portfolio | SR | ΔSR vs tangency | $`t`$ |
 |---|---|---|---|
 | 1/N | 0.62 | −1.05 | −5.5 |
 | global minimum variance | 0.68 | −0.99 | −5.2 |
 | tangency (historical means) | 1.67 | | |
-| W+ ($w\ge0$) | 1.82 | +0.15 | 2.2 |
-| M+ (coordinate truncation of $\hat\mu$) | 1.50 | −0.17 | −2.4 |
-| MΣ+ ($\hat\Sigma^{-1}$-metric projection of $\hat\mu$) | 1.64 | −0.03 | −0.6 |
-| ridge SDF, $\lambda=0.1$ | 1.79 | +0.13 | 3.1 |
-| ridge SDF, $\lambda=1$ | 1.92 | +0.26 | 2.6 |
+| W+ ($`w\ge0`$) | 1.82 | +0.15 | 2.2 |
+| M+ (coordinate truncation of $`\hat\mu`$) | 1.50 | −0.17 | −2.4 |
+| MΣ+ ($`\hat\Sigma^{-1}`$-metric projection of $`\hat\mu`$) | 1.64 | −0.03 | −0.6 |
+| ridge SDF, $`\lambda=0.1`$ | 1.79 | +0.13 | 3.1 |
+| ridge SDF, $`\lambda=1`$ | 1.92 | +0.26 | 2.6 |
 | timing, CT1 forecasts | 1.55 | −0.12 | −0.8 |
 | timing, CT1 forecasts, M+ / MΣ+ / W+ | 1.54 / 1.60 / 1.93 | | |
 | timing, LightGBM forecasts | 1.08 | −0.59 | −2.9 |
 | timing, LightGBM forecasts, M+ / MΣ+ / W+ | 1.17 / 1.23 / 1.31 | | |
 
-: @TABCAP:factor_port Out-of-sample Sharpe ratios (annualised), 153 signed JKP factors, 1990–2024. $t$: HAC test of the Sharpe-ratio difference (Ledoit and Wolf, 2008). Source: `outputs/tables/factor_portfolio_nonneg.csv`.
+: @TABCAP:factor_port Out-of-sample Sharpe ratios (annualised), 153 signed JKP factors, 1990–2024. $`t`$: HAC test of the Sharpe-ratio difference (Ledoit and Wolf, 2008). Source: `outputs/tables/factor_portfolio_nonneg.csv`.
 
 Three findings. (i) **The metric matters.** Truncating the premium estimates
-coordinate-wise lowers the Sharpe ratio significantly (−0.17, $t=-2.4$), although
+coordinate-wise lowers the Sharpe ratio significantly (−0.17, $`t=-2.4`$), although
 the factors whose historical premium is negative (12% of factor-months) go on to
-earn +6.6 bp per month on average ($t=4.9$) — the truncated premia are *closer* to
-the truth in the Euclidean sense. The $\Sigma^{-1}$-metric projection, which
+earn +6.6 bp per month on average ($`t=4.9`$) — the truncated premia are *closer* to
+the truth in the Euclidean sense. The $`\Sigma^{-1}`$-metric projection, which
 respects the way premia enter the portfolio, is neutral for historical means
-(−0.03, $t=-0.6$) and improves the portfolio for all three sets of timing forecasts
+(−0.03, $`t=-0.6`$) and improves the portfolio for all three sets of timing forecasts
 (e.g. LightGBM 1.08 → 1.23), whose noisier, more often negative premium estimates
 give the restriction more to do. (ii) **Here the binding problem is estimation
-error in $\hat\Sigma^{-1}\hat\mu$**, not violations of the theory sign: with 153
+error in $`\hat\Sigma^{-1}\hat\mu`$**, not violations of the theory sign: with 153
 factors and light covariance shrinkage, the non-negative-weight constraint
-*raises* the Sharpe ratio (+0.15, $t=2.2$), as Jagannathan and Ma (2003) would
+*raises* the Sharpe ratio (+0.15, $`t=2.2`$), as Jagannathan and Ma (2003) would
 predict, and ridge shrinkage of the SDF raises it most (+0.26). (iii) This
 reverses the sign of the earlier ladder's W+ result (−0.18). The two exercises
 differ in the factor set (138 vs 153 factors), estimation window and sample end;
@@ -233,4 +233,4 @@ expects of a statistical regulariser and not of an economic restriction, which i
 the point of Section 3: W+ is not implied by theory and its value depends on how
 much estimation error it removes.
 
-![Out-of-sample Sharpe ratios of factor portfolios under different non-negativity restrictions, 1990–2024.](../outputs/figures/05_factor_portfolio_nonneg.png){width=85%}
+![Out-of-sample Sharpe ratios of factor portfolios under different non-negativity restrictions, 1990–2024.](../../outputs/figures/05_factor_portfolio_nonneg.png){width=85%}

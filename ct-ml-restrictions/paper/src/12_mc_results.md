@@ -1,12 +1,12 @@
 ## 6.3 Results
 
-![Paired difference in $R^2$ against the true conditional mean relative to the free model R6, by DGP, signal and training length (five replications per cell; blue = better than R6).](../outputs/figures/03_sim_delta_heatmap_dR2.png){width=100%}
+![Paired difference in $`R^2`$ against the true conditional mean relative to the free model R6, by DGP, signal and training length (five replications per cell; blue = better than R6).](../../outputs/figures/03_sim_delta_heatmap_dR2.png){width=100%}
 
-![As the previous figure, for the correlation with the true conditional mean (scale-free).](../outputs/figures/03_sim_delta_heatmap_dcorr.png){width=100%}
+![As the previous figure, for the correlation with the true conditional mean (scale-free).](../../outputs/figures/03_sim_delta_heatmap_dcorr.png){width=100%}
 
-![Levels of $R^2$ against the truth at the realistic 2% signal (rank ICs of 0.10–0.13), mean ± 95% interval over replications.](../outputs/figures/03_sim_r2_truth_snr0.02.png){width=100%}
+![Levels of $`R^2`$ against the truth at the realistic 2% signal (rank ICs of 0.10–0.13), mean ± 95% interval over replications.](../../outputs/figures/03_sim_r2_truth_snr0.02.png){width=100%}
 
-@FIG:03_sim_delta_heatmap_dR2 reports, for every cell, the paired difference in $R^2$
+@FIG:03_sim_delta_heatmap_dR2 reports, for every cell, the paired difference in $`R^2`$
 against the true conditional mean between each rung and the free model R6
 (differences are taken within replication, so noise common to all models cancels;
 @FIG:03_sim_delta_heatmap_dcorr repeats it for the correlation with the truth, which
@@ -16,7 +16,7 @@ Sections 3–5.
 
 **1. Partial monotonicity follows the bias–variance script.** When every partial
 sign is right (`additive`, `size`) the monotone model R5 gains in every cell, by
-+0.24 in $R^2$ with 24 months of data and a 0.5% signal, falling to +0.03 with 384
++0.24 in $`R^2`$ with 24 months of data and a 0.5% signal, falling to +0.03 with 384
 months; the gain shrinks as data accumulate because the free model's variance
 shrinks. When partial signs are wrong in a region (`interact`) the same restriction
 gains with little data (+0.17) and loses with more (−0.05 at 384 months and 0.5%
@@ -39,7 +39,7 @@ instead of every axis) but loses least when they are wrong through interactions
 restriction at the 2% signal).
 
 **4. A soft restriction is the best insurance.** The 50/50 blend of R5 and R6 gains
-in every cell where any restriction gains (by 0.01–0.25 in $R^2$), loses at most 0.02
+in every cell where any restriction gains (by 0.01–0.25 in $`R^2`$), loses at most 0.02
 under `interact`, and under `wrong` loses at most 0.10 (and gains in the smallest
 cell), against 0.18–0.43 for R5.
 
@@ -64,7 +64,7 @@ practical reading: "theory right" has to hold for the month's cross-section, whi
 weak premia cannot guarantee.
 
 **6. The restriction test detects exactly the cells where the projection is
-biased.** The mean of $G-D$ (Corollary 2) is essentially zero in `additive`,
+biased.** The mean of $`G-D`$ (Corollary 2) is essentially zero in `additive`,
 `hedge` and `interact`, slightly negative in `weak` (where the truth leaves the cone
 in some months) and strongly negative in every replication of `size` and `wrong`
 (@TAB:sim_tests). Because the test statistic is the realised return of the theory
@@ -72,7 +72,7 @@ portfolios the model bets against, it is available in real data without knowing 
 truth — the way to decide, characteristic by characteristic, whether a marginal
 restriction should be imposed.
 
-| DGP | partial / sort right | constraints violated by R6 per month (of 24) | mean $G-D$ (×10⁴) | share of replications with $G-D<0$ | $\Delta R^2$ of P-cov vs R6 |
+| DGP | partial / sort right | constraints violated by R6 per month (of 24) | mean $`G-D`$ (×10⁴) | share of replications with $`G-D<0`$ | $`\Delta R^2`$ of P-cov vs R6 |
 |---|---|---|---|---|---|
 | additive | ✓ / ✓ | 0.36 | +0.00 | 0.10 | +0.000 to +0.004 |
 | weak | ✓ / ✓ (thin) | 1.30 | −0.62 | 0.43 | −0.005 to +0.004 |

@@ -1,0 +1,18 @@
+findfont: Failed to find font weight semibold for DejaVu Sans, now using 700.
+A. architectures done
+findfont: Failed to find font weight semibold for DejaVu Sans, now using 700.
+B.                      truth                    model  rmse_vs_truth  min_slope
+concave (saturating) truth |W| + ReLU only (convex)          0.522      0.015
+concave (saturating) truth   |W| + mixed units (N3)          0.049      0.003
+concave (saturating) truth        free network (N0)          0.123      0.005
+            S-shaped truth |W| + ReLU only (convex)          0.261      0.000
+            S-shaped truth   |W| + mixed units (N3)          0.042      0.002
+            S-shaped truth        free network (N0)          0.045      0.003
+C.        model  r2_truth
+      N0 mlp     0.999
+ N2 nam-mono     0.970
+     N3 mono     0.970
+     NS soft     0.970
+NT theme-dir     1.000
+figures -> /home/user/Projects/ct-ml-restrictions/outputs/figures
+EXIT 0

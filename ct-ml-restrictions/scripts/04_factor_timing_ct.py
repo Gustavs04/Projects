@@ -39,9 +39,9 @@ import pandas as pd
 import xgboost as xgb
 
 from ctml import evaluation as E
+from ctml import factor_timing as FT
 from ctml import plotting as P
 from ctml.config import FIG, TAB, CACHE, ensure_dirs
-from ctml.data import public_jkp as J
 from ctml.models import linear as LIN
 from ctml.models import trees as TR
 
@@ -54,58 +54,12 @@ WEIGHTING = ap.parse_args().weighting
 SFX = "" if WEIGHTING == "vw_cap" else f"_{WEIGHTING}"     # robustness runs get their own files
 NJ = int(os.environ.get("CTML_NJOBS", "4"))
 OOS_START, OOS_END = "1975-01-31", "2024-12-31"
-MIN_HIST = 60
+MIN_HIST = FT.MIN_HIST
 
 # --------------------------------------------------------------------- data
-F = J.load_factors(WEIGHTING)
-meta = J.factor_meta()
-themes_ret = J.load_themes("vw_cap") if WEIGHTING == "vw_cap" else None
-mkt = J.load_market()
-dates = F.index
-theme_of = meta["theme"].str.lower().str.replace(" ", "_").str.replace("-", "_")
-
-
-def roll_sum(df, w, minp=None):
-    return df.rolling(w, min_periods=minp or w).sum()
-
-
-feat = {}
-feat["ret_1"] = F
-feat["ret_12"] = roll_sum(F, 12, 10)
-feat["ret_60_12"] = roll_sum(F, 48, 36).shift(12)
-feat["vol_36"] = F.rolling(36, min_periods=24).std()
-if themes_ret is None:   # rebuild equal-weighted theme returns from the factors of this weighting
-    themes_ret = pd.DataFrame({g: F[theme_of.index[theme_of == g]].mean(axis=1) for g in theme_of.unique()})
-th12 = themes_ret.rolling(12, min_periods=10).sum()
-feat["theme_12"] = pd.DataFrame({c: th12[theme_of[c]] if theme_of[c] in th12 else np.nan for c in F.columns})
-pub = meta["pub_year"].fillna(2021)
-send = meta["sample_end"]
-yrs = pd.Series(dates.year, index=dates)
-feat["post_pub"] = pd.DataFrame({c: (yrs > pub[c]).astype(float) for c in F.columns})
-feat["post_sample"] = pd.DataFrame({c: (yrs > send[c]).astype(float) for c in F.columns})
-mx = mkt["mkt_vw_exc"].reindex(dates)
-m12 = mx.rolling(12, min_periods=10).sum()
-mv12 = mx.rolling(12, min_periods=10).std()
-feat["mkt_12"] = pd.DataFrame({c: m12 for c in F.columns})
-feat["mktvol_12"] = pd.DataFrame({c: mv12 for c in F.columns})
-HA = F.expanding(min_periods=MIN_HIST).mean()
-feat["ha"] = HA
-NAMES = list(feat)
-SIGN = dict(ret_1=1, ret_12=1, ret_60_12=0, vol_36=0, theme_12=1, post_pub=-1, post_sample=-1,
-            mkt_12=0, mktvol_12=0, ha=0)
-s_vec = np.array([SIGN[k] for k in NAMES])
-
-# long panel: features at t, target at t+1
-target = F.shift(-1)
-long = pd.concat({k: v.stack(future_stack=True) for k, v in feat.items()}, axis=1)
-long["y"] = target.stack(future_stack=True)
-long["ha_t"] = HA.stack(future_stack=True)
-long["sig"] = F.rolling(60, min_periods=36).std().stack(future_stack=True)
-long.index.names = ["date", "factor"]
-long = long.reset_index()
-long["tdate"] = long["date"] + pd.offsets.MonthEnd(1)           # month the target is realised
-long = long.dropna(subset=["y", "ha_t", "sig", "ret_1"])
-long = long.sort_values(["date", "factor"]).reset_index(drop=True)
+# the panel is built in ctml.factor_timing (shared with the neural-network run, experiment 9)
+long, NAMES, s_vec, F = FT.build_panel(WEIGHTING)
+SIGN = FT.SIGN
 print(f"panel: {len(long):,} factor-months, {long.factor.nunique()} factors, "
       f"{long.date.min():%Y-%m} .. {long.date.max():%Y-%m}")
 
@@ -222,26 +176,7 @@ oos.to_parquet(CACHE / f"factor_oos{SFX}.parquet")
 
 # ------------------------------------------------------------------ evaluate
 def evaluate(df, label):
-    res = []
-    for mname in MODELS:
-        f, y, b = df[mname].to_numpy(), df["y"].to_numpy(), df["HA"].to_numpy()
-        r2 = E.r2_oos(y, f, b)
-        # Clark-West on the cross-factor monthly average of adjusted differences
-        adj = (y - b) ** 2 - ((y - f) ** 2 - (b - f) ** 2)
-        cw_t = E.nw_t(pd.Series(adj).groupby(df["tdate"].to_numpy()).mean().to_numpy())
-        # vol-scaled R2 (each factor weighted by 1/sigma^2)
-        w = 1 / df["sig"].to_numpy() ** 2
-        r2w = 1 - np.sum(w * (y - f) ** 2) / np.sum(w * (y - b) ** 2)
-        per = df.assign(e1=(y - f) ** 2, e0=(y - b) ** 2).groupby("factor")[["e1", "e0"]].sum()
-        share_pos = float(np.mean(1 - per.e1 / per.e0 > 0))
-        # CT2 restriction test term: 2 r |f| 1(f<0) (G - D, Prop. 1); mean >= 0 if E_t r >= 0
-        neg = f < 0
-        gd = np.where(neg, 2 * y * np.abs(f), 0.0)
-        gd_m = pd.Series(gd).groupby(df["tdate"].to_numpy()).mean()
-        res.append(dict(sample=label, model=mname, R2_oos=r2, R2_oos_volw=r2w, CW_t=cw_t,
-                        share_factors_R2pos=share_pos, share_neg_forecasts=float(neg.mean()),
-                        ct2_test_mean=float(gd_m.mean() * 1e4), ct2_test_t=E.nw_t(gd_m.to_numpy())))
-    return pd.DataFrame(res)
+    return FT.evaluate_forecasts(df, MODELS, label)
 
 
 EV = pd.concat([evaluate(oos, "1975-2024"),

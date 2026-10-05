@@ -163,9 +163,84 @@ recorded so it is not repeated.
   "reliable" sign source added; smoke-tested.
 * Experiment 7 (Goyal–Welch, thesis setting) written and tested on a synthetic file.
 
-## 9. Open items / not done
+## 9. Neural networks (experiments 8–10)
+
+What was built: `src/ctml/models/neural.py` (eight network rungs, a training loop with
+early stopping and seed ensembles, CT2 inside the loss, a grid audit of monotonicity),
+`tests/test_neural.py` (monotone by construction for random weights; the ReLU
+convexity trap; the Lipschitz bound; end-to-end training; the CT2 floor), and
+experiments 8 (Monte Carlo on experiment 3's panels), 9 (JKP factors) and 10
+(pictures). PyTorch 2.14 (CPU) was installed from PyPI; `download.pytorch.org` is
+blocked by the environment's proxy.
+
+What failed first, and why:
+
+* **Monotone networks with the wrong output scale.** In the first smoke test, the
+  additive-monotone N2 and the Lipschitz N3L ranked stocks well (correlation with the
+  truth 0.86 and 0.82) but had R² against the truth of −110 and −132: their forecasts
+  were ten times too dispersed. Two causes. (i) With |W| weights the initial output
+  is a large one-signed sum, and (ii) with 24 training months and batches of 4,096 an
+  epoch was five Adam steps, so 60 epochs were 300 steps — too few to shrink it.
+  **Fixed**: small initial output weights (as recommended for non-negative layers by
+  Hoedt and Klambauer, 2023) and batches chosen so that every epoch has at least 40
+  steps. After the fix the same cells give R² 0.87 (N2) and 0.90 (N3L).
+* **The Lipschitz network's linear prior.** f = g + λ Σ z starts as λ Σ z. With λ = 1
+  (in units of the target's s.d.) and 24 correlated oriented ranks its cross-sectional
+  s.d. is 2.6, about 18 times that of the truth at a 2% signal (0.14), and g must
+  learn to cancel it. **Fixed** by choosing λ on the validation
+  months from a small grid ({0.05, 0.15, 0.5} by default; {0.1, 0.3} in the Monte
+  Carlo; {0.01, 0.03, 0.1} for the factor panel). This is a real weakness of the
+  construction at low signal-to-noise ratios and is reported as such.
+* **The WRDS smoke test reused stale checkpoints**, so the new network rungs never
+  ran. **Fixed**: `smoke()` now deletes its own checkpoints first.
+* **Over-subscribed CPU.** Running the notebook test, the figure script and the
+  three-process Monte Carlo at once slowed every job three-fold; the notebook test
+  was stopped after its first refit, which already covered the new code paths.
+
+Design decisions (all documented in `docs/NEURAL_NETS.md`): no batch normalisation
+(a negative learned scale breaks monotonicity); |W| rather than clipping for
+non-negative weights (no weights stuck at zero); ReLU, −ReLU(−x) and hard-tanh units
+mixed in every constrained layer (Lemma N2); the networks see the same panels, seeds
+and early-stopping split as the trees.
+
+Results: <!-- NN-LOG-RESULTS -->
+
+## 10. Repository fixes after the first review
+
+* **Formulas did not render on GitHub.** GitHub refuses `\operatorname` ("The
+  following macros are not allowed"), and its Markdown parser eats backslash escapes
+  such as `\;` inside `$$` blocks before MathJax sees them, which garbled the display
+  formulas. Every formula is now written in GitHub's robust forms (```` ```math ````
+  fences, `` $`...`$ `` inline, `\mathrm` for operators, `\qquad (n.m)` instead of
+  `\tag`), converted by `scripts/tools/github_math.py`, which also checks them;
+  `tests/test_markdown_math.py` fails if a formula regresses. `paper/build.py`
+  converts back to pandoc's forms for the PDF. Checked additionally with a replica of
+  GitHub's renderer (MathJax 3.2.0 with GitHub's package list and refused-macro list).
+* **Figures were not visible on GitHub.** The docs only named the figure files, and the
+  image links in `paper/src/` pointed to a non-existent folder. The figures are now
+  embedded in README, THEORY, INTUITION_GUIDE and NEURAL_NETS, and collected in
+  `docs/FIGURES.md`; the paper sources link `../../outputs/figures/`.
+* **The Colab notebook failed in its first cell** (`cd: /content/Projects: No such file
+  or directory`, then an invalid editable requirement). Cause: the repository is
+  private, so Colab's anonymous `git clone` failed, and the error was hidden by
+  `2>/dev/null`. The setup cell now clones with a GitHub token from Colab Secrets (or
+  uses a copy on Google Drive), refreshes an existing copy, stops with a clear message
+  otherwise, never stores the token on disk, and adds the source folder to `sys.path`
+  (an editable install is only visible to a new kernel). Tested with a fake
+  `google.colab` module: fresh clone, refresh, a failing clone (token masked), a
+  missing Drive folder, the paths cell, and the smoke run with the network rungs.
+* Experiment 4's panel construction moved to `ctml.factor_timing` (shared with the
+  network run); re-running experiment 4 reproduces all four result tables exactly.
+
+## 11. Open items / not done
 
 * Stock-level results (experiment 6) require the WRDS run.
 * Time-series CT with Goyal–Welch predictors: script ready (experiment 7), data not
   reachable here.
-* Soft restrictions (Bayesian/penalised, bagged CT) are discussed but not run.
+* Soft restrictions (Bayesian/penalised, bagged CT) are discussed but not run; the
+  gradient-penalty network NS and the 50/50 blends are the only soft versions run.
+* Networks: GKX-scale tuning (several architectures, L1 and learning-rate grids, 10
+  seeds) needs a GPU; the WRDS stock-level network run is ready (`--nn`) but not run.
+* Training *through* the marginal projection (a differentiable NNLS layer, as in
+  OptNet-style optimisation layers) is proposed in `docs/NEURAL_NETS.md` §8 but not
+  implemented.

@@ -49,7 +49,9 @@ restriction is the wrong one.
 > the sort (marginal) or the ceteris-paribus effect (partial). The papers mean the
 > sort. Tree constraints mean ceteris paribus.
 
-Figure: `outputs/figures/02_marginal_vs_partial.png` maps when they disagree.
+![Marginal vs partial sign](../outputs/figures/02_marginal_vs_partial.png)
+
+*Two predictors, the slope of x₁ fixed at 1: the sort on x₂ is positive whenever ρ + β₂ > 0, while the partial sign is that of β₂. In the red and grey regions the two notions of "the sign" disagree.*
 
 ## 3. How a monotone constraint works inside a tree
 
@@ -63,9 +65,20 @@ a forecast. With a monotone (+) constraint on value:
    splits on *other* characteristics cannot undo the order;
 3. every tree is monotone, so their sum (the boosted model) is monotone.
 
-Figure `01_trees_free_vs_mono.png` shows a real first tree: the free tree splits on
-B and gives the high-B branch the *lower* value (the hedge); the monotone tree is not
-allowed to and splits on A instead.
+The picture below shows a real first tree: the free tree splits on B and gives the
+high-B branch the *lower* value (the hedge); the monotone tree is not allowed to and
+splits on A instead.
+
+![A real free and monotone LightGBM tree](../outputs/figures/01_trees_free_vs_mono.png)
+
+How rule 2 works, step by step:
+
+![How a monotone split constrains the leaves below it](../outputs/figures/02_monotone_split_mechanics.png)
+
+And how a boosted model is built: each tree adds a small step function fitted to the
+current errors. With the constraint every tree's steps go up, so the sum never turns down:
+
+![Boosting step by step](../outputs/figures/10_boosting_mechanics.png)
 
 Two practical warnings we found (tables `tree_audit*.csv`):
 
@@ -91,7 +104,9 @@ to the closest point that obeys the rule can only bring you closer to the truth 
 in every single month, not just on average — and the improvement is at least as
 big as the distance you moved. Picture a fenced field (the rule), the truth inside,
 your forecast outside: walking straight to the fence brings you closer to anything
-inside the field. Figure `02_projection_geometry.png`.
+inside the field.
+
+![Projection geometry](../outputs/figures/02_projection_geometry.png)
 
 **Worked example (CT2).** True premium 0.4%, model forecast −0.2%.
 Error before: 0.6. After truncation to 0: error 0.4. Improvement in squared error:
@@ -138,7 +153,9 @@ So "the learner may mess up the signs in the rejoinder" is not a bug of a partic
 design — it is the only way to get extra flexibility. The fix is to restrict a
 different thing: the marginal behaviour (P-cov/P-spr/P-mono) or the direction of a
 whole theme (rung **T**: moving a stock up on *all* value measures at once must help,
-but the difference between value measures is free). Figure `02_architecture.png`.
+but the difference between value measures is free).
+
+![Paths first, join later](../outputs/figures/02_architecture.png)
 
 ## 7. Why restrictions helped in the thesis and hurt with JKP data
 
@@ -149,7 +166,9 @@ wrong) to remove variance.
 * JKP stock panel: millions of stock-months, `min_child_samples = 2000` → little
   variance left → mostly bias → R5 loses Sharpe ratio vs R6.
 
-Our experiment 1 sweep shows exactly this (figure `01_value_pair_sweep.png`): with
+![Bias-variance sweep](../outputs/figures/01_value_pair_sweep.png)
+
+Our experiment 1 sweep shows exactly this (figure above): with
 20,000 noisy observations the monotone model has R² against the truth of 0.64–0.93
 while the free model is *negative*, even when the partial sign is wrong; with
 300,000 cleaner observations the free model wins by 0.26 when the partial sign is
@@ -199,7 +218,41 @@ are noisy. The formula's real use is qualitative: a restriction that raises the
 correlation between your forecast and the truth raises the Sharpe ratio
 (Corollary 1).
 
-## 10. What to say in the meeting
+![From R² to Sharpe ratios](../outputs/figures/02_r2_to_sharpe.png)
+
+## 10. Neural networks in plain language
+
+A neural network can carry the same restrictions, built into its wiring instead of
+into tree splits ([NEURAL_NETS.md](NEURAL_NETS.md) has the details and proofs):
+
+* **Make every connection after a restricted input non-negative.** Then raising a
+  restricted characteristic can only push every unit, and finally the forecast, up.
+  This is the network version of a monotone tree (rung **N3**).
+* **But choose the units carefully.** If every unit is a ReLU ("0 below, a straight
+  line above") and every weight is positive, the network can only produce *convex*
+  curves. It cannot learn a premium that flattens out in the extreme ranks. Mixing in
+  mirrored (concave) and capped (saturating) units fixes this:
+
+![Convexity trap](../outputs/figures/10_nn_activation_mechanics.png)
+
+* **One small network per characteristic, added up** (a "neural additive model") is
+  the network version of the professor's "paths first, join later" with an additive
+  joiner. With monotone paths it is the analogue of the additive monotone tree **R4**.
+* **The theme trick works unchanged:** feed the network the theme average and the
+  deviations from it, and constrain only the average (**NT**).
+* **Everything after the model is the same.** The cross-sectional projections (P-cov,
+  P-spr, P-mono) and CT2 do not care which model produced the forecast, and keep their
+  guarantee.
+
+![All network rungs](../outputs/figures/10_nn_architectures.png)
+
+On the two-value-measure example the networks behave like the trees: the partial-sign
+network cannot learn "given A, more B is worse" (vertical bands), the
+theme-directional one can:
+
+![Networks on the value pair](../outputs/figures/10_nn_value_pair_surfaces.png)
+
+## 11. What to say in the meeting
 
 1. The two CT restrictions are projections; in the cross-section they become one
    family of linear constraints on the forecast (one per anomaly portfolio).
@@ -218,3 +271,7 @@ correlation between your forecast and the truth raises the Sharpe ratio
    metric; w ≥ 0 is a statistical regulariser whose sign of effect depends on the
    setup.
 7. Watch the LightGBM "advanced"/"intermediate" + missing-values monotonicity leak.
+8. Neural networks can impose every one of these restrictions by construction
+   (non-negative weights after restricted inputs, mixed units, theme coordinates), and
+   the projections apply to their forecasts unchanged. The partial-versus-marginal
+   question is about the theory, so it does not go away with a different learner.

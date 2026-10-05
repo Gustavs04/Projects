@@ -43,7 +43,7 @@ Facts checked on the files (not assumed):
 `primary_sec=1`, `obs_main=1`), 1926–2025, 153 characteristics + `ret_exc_lead1m`,
 `me`, `size_grp`, `permno`. About 4.1 million stock-months. Preparation follows
 the project notebook: within-month percentile ranks; target
-$y=\arctan(z)$ with $z$ the within-month z-score of next month's excess return;
+$`y=\arctan(z)`$ with $`z`$ the within-month z-score of next month's excess return;
 development sample = target months before 2011, holdout from 2011 in its own file.
 Code: `src/ctml/data/wrds_jkp.py`, run book: `docs/WRDS_RUNBOOK.md`.
 

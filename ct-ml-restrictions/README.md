@@ -15,11 +15,26 @@ they still help, and is there a smarter way?
 | Paper (draft, 34 pp.) | PDF [`paper/paper.pdf`](paper/paper.pdf) · [`paper/paper.md`](paper/paper.md) · Word [`paper/paper.docx`](paper/paper.docx) · LaTeX [`paper/paper.tex`](paper/paper.tex) |
 | One-page brief for the supervisor | [`docs/BRIEF.md`](docs/BRIEF.md) |
 | Theory with proofs | [`docs/THEORY.md`](docs/THEORY.md) |
+| Neural networks: how the restrictions are built into a network, theory and evidence | [`docs/NEURAL_NETS.md`](docs/NEURAL_NETS.md) |
+| All figures in one place | [`docs/FIGURES.md`](docs/FIGURES.md) |
 | Plain-language guide | [`docs/INTUITION_GUIDE.md`](docs/INTUITION_GUIDE.md) |
 | Everything tried, incl. failures | [`docs/EXPERIMENT_LOG.md`](docs/EXPERIMENT_LOG.md) |
 | Literature (verified references) | [`docs/LITERATURE.md`](docs/LITERATURE.md), [`docs/references.bib`](docs/references.bib) |
 | Data notes | [`docs/DATA.md`](docs/DATA.md) |
-| Running the stock-level study on WRDS | [`docs/WRDS_RUNBOOK.md`](docs/WRDS_RUNBOOK.md), [`notebooks/stock_ladder_wrds_colab.ipynb`](notebooks/stock_ladder_wrds_colab.ipynb) |
+| Running the stock-level study on WRDS | [`docs/WRDS_RUNBOOK.md`](docs/WRDS_RUNBOOK.md), [`notebooks/stock_ladder_wrds_colab.ipynb`](notebooks/stock_ladder_wrds_colab.ipynb) (the repository is private: the first cell explains the one-time GitHub-token setup) |
+
+## The project in pictures
+
+| | |
+|---|---|
+| ![free vs monotone tree](outputs/figures/01_trees_free_vs_mono.png) | ![projection geometry](outputs/figures/02_projection_geometry.png) |
+| **A real first tree, free and monotone.** The free tree gives the high-B branch the lower forecast (a hedge between two value measures); the monotone tree is not allowed to. | **Restrictions are projections.** If the truth obeys the restriction (left), the projected forecast is closer to it; if not (right), the restriction adds bias. |
+| ![boosting](outputs/figures/10_boosting_mechanics.png) | ![marginal vs partial](outputs/figures/02_marginal_vs_partial.png) |
+| **Boosting step by step.** With a sign constraint every tree's steps go up, so the sum never turns down. | **Two meanings of "the sign".** The sort (marginal) and the ceteris-paribus (partial) sign disagree in the red and grey regions. |
+| ![network rungs](outputs/figures/10_nn_architectures.png) | ![Monte Carlo](outputs/figures/03_sim_delta_heatmap_dR2.png) |
+| **The same restrictions in neural networks.** Non-negative weights after restricted inputs, mixed units, theme coordinates, projections after any network. | **Monte Carlo.** Gain over the free model by DGP, signal and sample size: restrictions pay with little data and when the theory is right in the sense they encode. |
+
+More in [`docs/FIGURES.md`](docs/FIGURES.md).
 
 ## Main points
 
@@ -50,6 +65,13 @@ they still help, and is there a smarter way?
    The way out is to restrict marginal or theme-directional behaviour instead.
 6. **Software:** LightGBM's `advanced` (and occasionally `intermediate`) monotone
    method leaks with missing values; `basic` and XGBoost were exact in every test.
+7. **Neural networks can carry every restriction by construction** — non-negative
+   weights after the restricted inputs (partial sign, interactions kept), monotone
+   additive paths, a Lipschitz construction, and the theme reparametrisation — and the
+   projections apply to any network forecast with the same guarantee. Two pitfalls:
+   non-negative weights with ReLU units can only fit *convex* shapes (mixed units fix
+   it), and CT2 inside the training loss is not the CT2 projection.
+   <!-- NN-README-RESULT -->
 
 Evidence (all reproducible here except experiment 6):
 
@@ -77,6 +99,7 @@ Evidence (all reproducible here except experiment 6):
   access.
 * **Experiment 7** (equity premium, Goyal–Welch predictors — the thesis setting with
   many predictors): ready; needs the Goyal–Welch file.
+* **Experiments 8–10** (neural networks): <!-- NN-README-EVIDENCE -->
 
 ## Layout
 
@@ -84,7 +107,9 @@ Evidence (all reproducible here except experiment 6):
 src/ctml/            package
   restrictions.py    CT1/CT2, cone projections (NNLS, Dykstra), theme coordinates, restriction test
   ladder.py          the restriction ladder R1–R7, T, X5/X6 and projections (shared by sim and WRDS run)
-  models/            linear (ridge, CT combination, sign-LS), trees (specs + exact audit), isotonic join
+  models/            linear (ridge, CT combination, sign-LS), trees (specs + exact audit), isotonic join,
+                     neural.py (network rungs N0–NS, training, CT2 in the loss, monotonicity audit)
+  factor_timing.py   the JKP factor-timing panel and its CT evaluation (experiments 4 and 9)
   evaluation.py      R2_OS, Clark–West, DM, Sharpe tests, CT and fundamental-law mappings
   data/              public JKP (S3), WRDS pull/prep, synthetic panels; resources/jkp_factor_meta.csv
   plotting.py        figure style, tree renderer (no graphviz)
@@ -93,9 +118,13 @@ scripts/             00 download · 01 tree mechanics (+01b missing-value audit)
                      05 factor portfolio non-negativity · 06 WRDS stock ladder
                      07 thesis setting: CT on the equity premium with the Goyal–Welch predictors
                         (needs PredictorData20xx.xlsx in data/raw/; tested with --synthetic)
+                     08 neural Monte Carlo (+08b figures) · 09 neural networks on the JKP factors
+                     10 pictures: network rungs, convexity trap, value pair, boosting step by step
+                     tools/github_math.py: writes/checks formulas in the forms GitHub renders
 outputs/figures      all figures used in the paper
 outputs/tables       all tables (csv)
-tests/               unit tests (projection inequality, feasibility, QP cross-check, Dykstra, theme coordinates)
+tests/               unit tests (projection inequality, feasibility, QP cross-check, Dykstra, theme coordinates,
+                     networks monotone by construction, convexity trap, Lipschitz bound, GitHub formula check)
 ```
 
 ## Reproduce
@@ -111,12 +140,19 @@ python scripts/04_factor_timing_ct.py          # ~20 min
 python scripts/05_factor_portfolio_nonneg.py   # ~30 min
 python scripts/06_wrds_stock_ladder.py smoke   # pipeline test; real run: docs/WRDS_RUNBOOK.md
 python scripts/07_timeseries_ct_welch_goyal.py  # needs data/raw/PredictorData20xx.xlsx (or --synthetic)
+pip install torch                              # for the neural networks (CPU is enough)
+python scripts/08_nn_simulation.py --reps 3 --procs 4 && python scripts/08b_nn_simulation_figures.py   # ~3 h on 4 cores
+python scripts/09_nn_factor_timing.py          # ~30 min on 4 cores
+python scripts/10_nn_mechanics.py              # ~10 min
 python paper/build.py                          # paper/src/*.md -> paper.md/.pdf/.html/.tex/.docx
 pytest -q
 ```
 
 The paper is assembled from `paper/src/*.md` (figure and table numbers are
-resolved automatically); edit those files, not `paper/paper.md`. The `.tex` file
+resolved automatically); edit those files, not `paper/paper.md`. All Markdown
+formulas are written in the forms GitHub renders (```` ```math ```` blocks and
+`` $`...`$ `` inline); `python scripts/tools/github_math.py --check docs paper/src`
+verifies them and `--fix` converts new LaTeX-style formulas. The `.tex` file
 uses Unicode symbols and relative figure paths (`../outputs/figures/`): compile it
 with XeLaTeX or LuaLaTeX and upload the figures folder alongside (e.g. on Overleaf).
 
