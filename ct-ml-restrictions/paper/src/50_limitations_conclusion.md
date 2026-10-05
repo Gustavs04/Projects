@@ -70,7 +70,10 @@ for capped value-weighted factors, non-negativity of the forecast premium improv
 every unrestricted multivariate model, and restrictions behave as substitutes:
 stacking one on an already-restricted model can lower accuracy. In portfolios the
 metric matters — non-negativity belongs on implied premia in the $`\Sigma^{-1}`$
-metric, not on weights. The stock-level run will show which of these regularities
+metric, not on weights. Neural networks change the implementation, not the logic:
+every restriction can be built into a network exactly, the networks reproduce the
+trees' pattern of gains and losses on the same simulated data, and on the factor
+premia CT2 matters even more for them than for trees. The stock-level run will show which of these regularities
 carry over where the stakes are highest.
 
 # Appendix A. Proofs

@@ -7,9 +7,19 @@ else is ready: the code was run end to end on a synthetic panel in the exact
 
 ## Option A — Colab (recommended)
 
-Open `notebooks/stock_ladder_wrds_colab.ipynb` in Colab and run the cells in
-order. It clones this repository, installs the package, mounts Google Drive and
-stores data and checkpoints there, so a disconnect loses at most one refit.
+1. **Open the current notebook from the branch**, not an old downloaded copy: in Colab,
+   *File* → *Open notebook* → *GitHub*, tick *Include private repos*, choose
+   `Gustavs04/Projects`, branch `claude/gallant-volta-wx8j2e`, file
+   `ct-ml-restrictions/notebooks/stock_ladder_wrds_colab.ipynb`.
+2. **One-time token setup.** The repository is private, so Colab cannot download it
+   anonymously (that caused the earlier `cd: /content/Projects: No such file or
+   directory` error). Create a fine-grained GitHub token with read-only *Contents*
+   access to this repository and store it in Colab's *Secrets* (key icon) as
+   `GITHUB_TOKEN` with *Notebook access* on. The first code cell explains each step.
+   Alternatively, upload the repository folder to Google Drive and point `CODE_DIR` at it.
+3. Run the cells in order. The notebook installs the package, mounts Google Drive and
+   stores data and checkpoints there, so a disconnect loses at most one refit. The
+   first cell prints the commit it is using.
 
 ## Option B — local / server
 
@@ -23,6 +33,9 @@ python scripts/06_wrds_stock_ladder.py prep
 python scripts/06_wrds_stock_ladder.py run --mode fast --signs jkp
 python scripts/06_wrds_stock_ladder.py evaluate --tag fast_jkp
 python scripts/06_wrds_stock_ladder.py diagnose --mode fast --signs jkp
+# optional: the neural-network rungs (needs PyTorch; a GPU helps), own tag fast_jkp_nn
+python scripts/06_wrds_stock_ladder.py run --mode fast --signs jkp --nn --rungs "R1 ridge" "R5 mono" "R6 free"
+python scripts/06_wrds_stock_ladder.py evaluate --mode fast --signs jkp --nn --base "N0 mlp"
 ```
 
 ## What each stage does
@@ -66,6 +79,13 @@ python scripts/06_wrds_stock_ladder.py diagnose --mode fast --signs jkp
   column is an assumption to verify) — the partial restriction where the theory
   claim is partial.
 * Rungs can be subset with `--rungs "R5 mono" "R6 free" ...` to save time.
+* `--nn` adds the network rungs N0–NS, the projections of N0 and the blend NB
+  (`docs/NEURAL_NETS.md`). The networks hold out the last 20% of training months for
+  early stopping; the `fast`/`full` tree modes do not, so compare networks with
+  `--mode es` trees when the training window matters. Memory: the validation loss is
+  computed in chunks and the inputs are kept in float32, but the additive networks
+  (N1, N2, NP) still need several GB on a ~3M × 150 panel; use a High-RAM or GPU
+  runtime, or subset the rungs.
 
 ## Resources
 

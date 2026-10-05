@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 import pypandoc
@@ -23,13 +24,37 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 
 
+def _braced(s, i):
+    """s[i] == '{': return (content, index after the matching '}')."""
+    depth, j = 0, i
+    while j < len(s):
+        depth += {"{": 1, "}": -1}.get(s[j], 0)
+        if depth == 0:
+            return s[i + 1:j], j + 1
+        j += 1
+    raise ValueError("unbalanced braces in the bibliography")
+
+
 def bib_entries(path):
-    txt = Path(path).read_text()
+    """(kind, key, fields) for every entry; brace-matched, so entries may close on the
+    same line as their last field. Inner braces (e.g. {ReLU}) are dropped."""
+    txt = "\n".join(l for l in Path(path).read_text().splitlines() if not l.lstrip().startswith("%"))
     out = []
-    for m in re.finditer(r"@(\w+)\{([^,]+),(.*?)\n\}", txt, flags=re.S):
-        kind, key, body = m.groups()
-        f = dict(re.findall(r"(\w+)\s*=\s*\{(.*?)\}(?:,|\s*$)", body, flags=re.S))
-        out.append((kind.lower(), key, {k.lower(): " ".join(v.split()) for k, v in f.items()}))
+    for m in re.finditer(r"@(\w+)\s*\{", txt):
+        body, _ = _braced(txt, m.end() - 1)
+        key, _, rest = body.partition(",")
+        f, i = {}, 0
+        for fm in re.finditer(r"(\w+)\s*=\s*", rest):
+            if fm.start() < i:
+                continue
+            j = fm.end()
+            if rest[j] == "{":
+                val, i = _braced(rest, j)
+            else:
+                v = re.match(r'"([^"]*)"|([^,]+)', rest[j:])
+                val, i = (v.group(1) or v.group(2) or "").strip(), j + v.end()
+            f[fm.group(1).lower()] = " ".join(val.replace("{", "").replace("}", "").split())
+        out.append((m.group(1).lower(), key.strip(), f))
     return out
 
 
@@ -40,8 +65,10 @@ def fmt_authors(a):
 
 def references_md():
     lines = ["# References", ""]
+    def plain(s):                                   # accent-insensitive sort (Aït-Sahalia before Avramov)
+        return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().lower()
     ents = sorted(bib_entries(ROOT / "docs" / "references.bib"),
-                  key=lambda e: (e[2].get("author", "").split(",")[0], e[2].get("year", "")))
+                  key=lambda e: (plain(e[2].get("author", "").split(",")[0]), e[2].get("year", "")))
     for kind, key, f in ents:
         a, y, t = fmt_authors(f.get("author", "")), f.get("year", ""), f.get("title", "").replace("\\&", "&")
         if kind == "article":

@@ -94,7 +94,8 @@ def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, im
     rungs = rungs or RUNGS
     nn_rungs = [r for r in rungs if r in NN_RUNGS]
     tree_rungs = [r for r in rungs if r not in NN_RUNGS]
-    tag = tag or f"{mode}_{signs}" + ("" if which == "dev" else "_final")
+    # runs with networks get their own tag, so a tree-only run's checkpoints are never reused
+    tag = tag or f"{mode}_{signs}" + ("_nn" if nn_rungs else "") + ("" if which == "dev" else "_final")
     od = outdir(tag)
     meta, X, y, tm, chars = W.load(which, DATA)
     S = W.sign_table(X, y, tm, chars, VALID_START)
@@ -109,11 +110,15 @@ def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, im
         fp = od / f"ckpt_{pd.Timestamp(a):%Y%m}.parquet"
         fd = od / f"ckpt_{pd.Timestamp(a):%Y%m}_diag.parquet"
         if fp.exists():
-            outs.append(pd.read_parquet(fp))
-            if fd.exists():
-                diags.append(pd.read_parquet(fd))
-            print(f"  {pd.Timestamp(a):%Y-%m} loaded from checkpoint")
-            continue
+            ck = pd.read_parquet(fp)
+            missing = [r for r in rungs if r not in ck.columns]
+            if not missing:
+                outs.append(ck)
+                if fd.exists():
+                    diags.append(pd.read_parquet(fd))
+                print(f"  {pd.Timestamp(a):%Y-%m} loaded from checkpoint")
+                continue
+            print(f"  {pd.Timestamp(a):%Y-%m} checkpoint lacks {missing}: refitting this anchor")
         k = int(np.searchsorted(tm, a, "left"))
         k2 = len(tm) if i + 1 == len(anchors) else int(np.searchsorted(tm, anchors[i + 1], "left"))
         s = W.sign_vector(S, signs, pd.Timestamp(a))
@@ -139,6 +144,8 @@ def run(mode="fast", signs="jkp", rungs=None, which="dev", start=VALID_START, im
             if base not in preds or not projections:
                 continue
             which_ = [w for w in projections if base == "R6 free" or w != "B blend"]
+            if not which_:
+                continue
             post, dg = LD.postprocess(preds, X[k:k2], tte, s, base=base, which=which_, record_terms_y=y[k:k2])
             preds.update(post)
             if base != "R6 free":       # P-cov_G -> P-cov(N0)_G, ...
@@ -307,6 +314,7 @@ if __name__ == "__main__":
     ap.add_argument("--mono-method", default="basic", choices=["basic", "intermediate", "advanced"])
     ap.add_argument("--rungs", nargs="*")
     ap.add_argument("--nn", action="store_true", help="also fit the neural-network rungs (needs PyTorch)")
+    ap.add_argument("--base", default="R6 free", help="evaluate: the model every other is tested against")
     ap.add_argument("--tag")
     ap.add_argument("--start-year", type=int, default=1926)
     ap.add_argument("--unlock-holdout", action="store_true")
@@ -319,7 +327,7 @@ if __name__ == "__main__":
         run(a.mode, a.signs, (a.rungs or RUNGS) + (NN_RUNGS if a.nn else []), impute=a.impute,
             mono_method=a.mono_method, tag=a.tag)
     elif a.stage == "evaluate":
-        evaluate(a.tag or f"{a.mode}_{a.signs}")
+        evaluate(a.tag or f"{a.mode}_{a.signs}" + ("_nn" if a.nn else ""), base=a.base)
     elif a.stage == "diagnose":
         diagnose(a.mode, a.signs, a.impute, a.mono_method, a.tag)
     elif a.stage == "final":
@@ -331,7 +339,8 @@ if __name__ == "__main__":
             fh.write(f"opened {pd.Timestamp.now():%Y-%m-%d %H:%M} mode={a.mode} signs={a.signs}\n")
         tag = run(a.mode, a.signs, (a.rungs or RUNGS) + (NN_RUNGS if a.nn else []), which="all",
                   start=HOLDOUT_START, impute=a.impute,
-                  mono_method=a.mono_method, tag=(a.tag or f"{a.mode}_{a.signs}") + "_final")
+                  mono_method=a.mono_method,
+                  tag=(a.tag or f"{a.mode}_{a.signs}" + ("_nn" if a.nn else "")) + "_final")
         evaluate(tag)
     elif a.stage == "smoke":
         smoke()

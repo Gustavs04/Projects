@@ -170,7 +170,7 @@ def postprocess(preds: dict, Xte, tte, s, base: str = "R6 free", which=None, n_b
     constraints, distance moved and - if realised returns are passed - the
     terms (G, D) of the restriction test in restrictions.restriction_test_terms.
     """
-    which = which or POST
+    which = POST if which is None else list(which)
     s = np.asarray(s).astype(int)
     f_all = np.asarray(preds[base], float)
     new = {f"{w}({base.split()[0]})" if w != "B blend" else w: np.full(len(f_all), np.nan) for w in which}

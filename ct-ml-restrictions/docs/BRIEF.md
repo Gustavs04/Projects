@@ -33,7 +33,9 @@ predictors (LightGBM/XGBoost), do they help, and is there a smarter way?
    monotone additive paths, a Lipschitz construction, theme coordinates; projections
    and CT2 apply after any network. Pitfalls: non-negative weights + ReLU only fit
    convex shapes (mixed units fix it); CT2 inside the loss is not the CT2 projection.
-   Details: `docs/NEURAL_NETS.md`. <!-- NN-BRIEF-RESULT -->
+   Details: `docs/NEURAL_NETS.md`. Evidence: the network ladder reproduces the tree
+   ladder on the same simulated panels, and on the factor premia CT2 turns unstable
+   networks into the best forecasters (monotone network + CT2: R²_OS 1.13%).
 
 **Evidence produced (public JKP data + simulation).**
 
@@ -46,10 +48,14 @@ predictors (LightGBM/XGBoost), do they help, and is there a smarter way?
 | Factor portfolio (153 factors, 1990–2024) | tangency 1.67; w ≥ 0 1.82; truncated μ 1.50; Σ⁻¹-projected μ 1.64; ridge SDF 1.92 |
 | Tree audit | LightGBM `advanced` (and sometimes `intermediate`) leak monotonicity with NaN; `basic`/XGBoost exact |
 | Monte Carlo (6 DGPs × right/wrong partial/marginal signs, 5 reps) | partial monotone: big gains with little data, losses once interactions reverse signs (crossover); theme-directional most robust; 50/50 blend best insurance; marginal projections ≈ 0 when sorts right, very costly when wrong; the restriction test flags exactly those cells |
+| Same Monte Carlo with neural networks (3 reps, same panels) | same pattern as trees: restricted-minus-free gains have the same sign in 97% (partial monotone), 100% (additive monotone, blend, P-cov) and 79% (theme-directional) of cells; hard networks exactly monotone; networks beat their tree analogues on these smooth truths |
+| Networks on the 153 factors | free network R²_OS −2.1% (2.1% in 1975–1999, −4.0% after 2000); + CT2 0.62%; monotone + CT2 **1.13%** (best of all models, CW t 3.9); CT2 significant post-publication for 3 of 5 networks (DM t −2.7 to −3.4); CT2 inside the loss ≤ CT2 after training; timed portfolios still below the HA portfolio |
 
 **What needs WRDS (ready to run).** `notebooks/stock_ladder_wrds_colab.ipynb`: the
 ladder R1–R7 + T, X5/X6, P-cov/P-spr/P-mono, blend, restriction test, exact audit,
-`es` (early-stopping) benchmark, sign-source robustness, locked holdout.
+`es` (early-stopping) benchmark, sign-source robustness, locked holdout, and (section
+6b) the network rungs. The repository is private: the notebook's first cell explains
+the one-time GitHub-token setup in Colab Secrets.
 
 **Questions for the supervisor.**
 

@@ -16,7 +16,7 @@ from ctml.config import FIG, TAB
 P.style()
 N = pd.read_csv(TAB / "sim_nn_results_raw.csv")
 Tr = pd.read_csv(TAB / "sim_results_raw.csv")
-Tr = Tr[Tr.rep.isin(N.rep.unique())]                       # same panels as the networks
+Tr = Tr.merge(N[["dgp", "snr", "ttr", "rep"]].drop_duplicates(), on=["dgp", "snr", "ttr", "rep"])  # same panels
 D = pd.concat([N, Tr], ignore_index=True)
 TESTS = pd.read_csv(TAB / "sim_nn_tests.csv")
 DGP_ORDER = [d for d in ["additive", "weak", "hedge", "interact", "size", "wrong"] if d in N.dgp.unique()]
@@ -42,10 +42,10 @@ W = D.pivot_table(index=KEYS, columns="model", values="R2_truth")
 rows = []
 for a, b in PAIRS:
     if a in W and b in W:
-        diff = (W[a] - W[b]).groupby(level=["dgp", "snr", "ttr"])
+        diff = (W[a] - W[b]).dropna().groupby(level=["dgp", "snr", "ttr"])
         for k, v in diff:
-            rows.append(dict(zip(["dgp", "snr", "ttr"], k), pair=f"{a} − {b}", d=v.mean(),
-                             t=v.mean() / (v.std() / np.sqrt(len(v))) if len(v) > 1 else np.nan))
+            rows.append(dict(zip(["dgp", "snr", "ttr"], k), pair=f"{a} − {b}", d=v.mean(), n=v.count(),
+                             t=v.mean() / (v.std() / np.sqrt(v.count())) if v.count() > 1 else np.nan))
 VT = pd.DataFrame(rows)
 VT.to_csv(TAB / "sim_nn_vs_tree.csv", index=False)
 
@@ -61,7 +61,7 @@ for (rn, fn), (rt, ft) in [(("N3 mono", "N0 mlp"), ("R5 mono", "R6 free")),
     ok = (np.abs(a) > 0.005) & (np.abs(b) > 0.005)
     SA.append(dict(network=f"{rn} − {fn}", tree=f"{rt} − {ft}", cells=int(ok.sum()),
                    same_sign=float((np.sign(a[ok]) == np.sign(b[ok])).mean()) if ok.any() else np.nan,
-                   corr=float(np.corrcoef(a, b)[0, 1])))
+                   corr=float(a.corr(b))))
 SA = pd.DataFrame(SA)
 SA.to_csv(TAB / "sim_nn_sign_agreement.csv", index=False)
 
@@ -78,7 +78,8 @@ RT.to_csv(TAB / "sim_nn_restriction_test_summary.csv")
 def heat(rows_, H_of, title, path, v=0.4):
     snrs = sorted(N.snr.unique())
     TT_ = sorted(N.ttr.unique())
-    fig, axs = P.plt.subplots(len(snrs), 1, figsize=(11, 0.36 * len(rows_) * len(snrs) + 2.4))
+    fig, axs = P.plt.subplots(len(snrs), 1, figsize=(11, 0.36 * len(rows_) * len(snrs) + 2.4),
+                            gridspec_kw=dict(hspace=0.32))
     for ax, s in zip(np.atleast_1d(axs), snrs):
         cols = [(d, s, tt) for d in DGP_ORDER for tt in TT_]
         H = np.array([[H_of(r, c) for c in cols] for r in rows_])

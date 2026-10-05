@@ -98,3 +98,19 @@ def test_training_end_to_end_and_ct2_floor():
     ens = NN.NetEnsemble("N0 mlp", FAST).fit(Ztr, y[tr], t[tr], mono, floor=floor)
     f = ens.predict(Z, floor=np.full(len(Z), floor[0]))
     assert f.min() >= floor[0] - 1e-9
+
+
+def test_chunked_validation_matches_and_inputs_untouched():
+    # the early-stopping loss is computed in chunks (memory on the WRDS panel); the
+    # result must not depend on the chunk size, and the caller's array must not change
+    rng = np.random.default_rng(5)
+    X = rng.uniform(0, 1, (600, P)).astype(np.float32)
+    X[0, 0] = np.nan
+    X0 = X.copy()
+    Z, mono = NN.oriented_inputs(X, np.array([1, -1, 1, 0, 1, 0]))
+    assert Z.dtype == np.float32 and np.array_equal(np.isnan(X), np.isnan(X0)) and np.allclose(np.nan_to_num(X), np.nan_to_num(X0))
+    y = Z[:, 0] - Z[:, 1] + rng.normal(0, 1, 600)
+    t = np.repeat(np.arange(12), 50)
+    h1 = NN.train("N2 nam-mono", Z, y, t, mono, dict(FAST, val_chunk=7), seed=1)[3]["val_mse"]
+    h2 = NN.train("N2 nam-mono", Z, y, t, mono, dict(FAST, val_chunk=10_000), seed=1)[3]["val_mse"]
+    assert np.allclose(h1, h2, rtol=1e-5)

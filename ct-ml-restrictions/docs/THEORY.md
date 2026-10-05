@@ -401,10 +401,13 @@ formal statements are:
 * **Lemma N3 (Lipschitz construction).** If $`|g(x)-g(y)|\le\lambda\lVert x-y\rVert_1`$,
   then $`f=g+\lambda\sum_{j\in M}z_j`$ is non-decreasing in every $`z_j`$, $`j\in M`$
   (Nolte et al., 2023). Norm-capped weights with MaxMin units give the bound.
-* **Expressiveness.** Monotone additive paths (N2) span the additive isotone class;
-  partially monotone networks (N3) and paths followed by a monotone joiner (NP) are dense
-  in $`C_{\text{part}}`$ (Proposition 3 again); N3 on theme coordinates (NT) is dense
-  in $`C_{\text{dir}}`$ (Lemma 4).
+* **Expressiveness.** Monotone additive paths (N2) span the additive isotone class.
+  Min–max networks are universal within the monotone cone (Sill, 1998) and its partial
+  version (Daniels and Velikova, 2010), and mixed-unit networks like N3 are universal for
+  monotone functions (Runje and Shankaranarayana, 2023). Paths followed by a monotone
+  joiner (NP) have the closure of their joiner (Proposition 3 again), and a partially
+  monotone network on theme coordinates (NT) inherits its density within
+  $`C_{\text{dir}}`$ through Lemma 4.
 * **Post-processing.** Proposition 1 does not depend on how $`f`$ was produced, so every
   projection (P-cov, P-spr, P-mono, CT2) applies to a network forecast with the same
   guarantee. CT2 *inside* the training loss is a different estimator, not a projection.

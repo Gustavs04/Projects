@@ -21,6 +21,5 @@ def test_converter_round_trip():
     out = GM.fix_text(src)
     assert "$`x_1 \\le \\mathrm{Var}(y)`$" in out
     assert "```math\na \; b \\qquad (2.1)\n```" in out
-    assert GM.check_file.__call__  # the fixed text passes the checks
     found, problems = GM.formulas(out)
     assert not problems and len(found) == 2

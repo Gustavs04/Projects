@@ -47,7 +47,10 @@ def one(job):
     key = f"{dgp}_{snr}_{ttr}_{rep}"
     f = CDIR / f"{key}.json"
     if f.exists():
-        return json.loads(f.read_text())
+        try:
+            return json.loads(f.read_text())
+        except json.JSONDecodeError:            # half-written by a concurrent process: recompute
+            pass
     t0 = time.time()
     seed = 10_000 * rep + 100 * DGPS.index(dgp) + TTR.index(ttr) + int(snr * 1000)   # = experiment 3
     sim = Simulator(SimConfig(dgp=dgp, snr=snr, seed=seed))
@@ -76,7 +79,9 @@ def one(job):
            "diag": {c: float(diag[c].mean()) for c in diag.columns if c != "month"},
            "test_stat": {"P-cov": {"mean_G_minus_D": float((diag["P-cov_G"] - diag["P-cov_D"]).mean()),
                                    "mean_D": float(diag["P-cov_D"].mean())}}}
-    f.write_text(json.dumps(out))
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out))
+    os.replace(tmp, f)                             # atomic: a parallel --ttr process never reads half a file
     with open(LOG / "simulation_nn.log", "a") as lg:
         print(f"{key:24s} {out['seconds']:6.0f}s  N0 {ev.loc['N0 mlp', 'R2_truth']:+.3f}  "
               f"N3 {ev.loc['N3 mono', 'R2_truth']:+.3f}  NT {ev.loc['NT theme-dir', 'R2_truth']:+.3f}", file=lg)
@@ -101,11 +106,13 @@ def main():
     jobs = sorted(((d, s_, t_, r, a.seeds if t_ < 384 else 1) for d, s_, t_, r in itertools.product(dg, sn, tt, range(reps))),
                   key=lambda j: -j[2] if not a.ttr else j[2])
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    if a.collect:
-        results = [json.loads(f.read_text()) for f in sorted(CDIR.glob("*.json"))]
-    else:
+    if not a.collect:
         with mp.get_context("spawn").Pool(a.procs) as pool:
-            results = list(pool.imap_unordered(one, jobs))
+            list(pool.imap_unordered(one, jobs))
+    # summarise every cached cell, not just this process's jobs (a parallel --ttr run writes the same tables)
+    results = [json.loads(f.read_text()) for f in sorted(CDIR.glob("*.json"))]
+    if a.quick:
+        results = [r for r in results if (r["dgp"], r["snr"], r["ttr"]) == ("hedge", 0.02, 24)]
     rows, tests = [], []
     for r in results:
         for mdl, met in r["metrics"].items():

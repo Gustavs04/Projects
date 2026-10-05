@@ -1,0 +1,6 @@
+network,tree,cells,same_sign,corr
+N3 mono − N0 mlp,R5 mono − R6 free,33,0.9696969696969697,0.9350514819994459
+N2 nam-mono − N0 mlp,R4 additive+mono − R6 free,36,1.0,0.9373116151171524
+NT theme-dir − N0 mlp,T theme-dir − R6 free,29,0.7931034482758621,0.9211498859038809
+NB blend − N0 mlp,B blend − R6 free,32,1.0,0.9028523451806494
+P-cov(N0) − N0 mlp,P-cov(R6) − R6 free,13,1.0,0.9990350856869754

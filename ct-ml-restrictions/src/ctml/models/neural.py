@@ -47,7 +47,8 @@ TREE_ANALOGUE = {"N0 mlp": "R6 free", "N1 nam": "R3 additive", "N2 nam-mono": "R
                  "N3 mono": "R5 mono", "N3L lip-mono": "R5 mono", "NT theme-dir": "T theme-dir",
                  "NP paths+join": "R5 mono", "NS soft": "B blend"}
 DEFAULTS = dict(hidden=(32, 16, 8), path_hidden=16, lr=1e-3, batch=4096, min_steps=40, max_epochs=100,
-                patience=8, l1=1e-5, seeds=3, lip=(0.05, 0.15, 0.5), pen=10.0, val_frac=0.2, threads=None, device="auto",
+                patience=8, l1=1e-5, seeds=3, lip=(0.05, 0.15, 0.5), pen=10.0, val_frac=0.2, val_chunk=16384,
+                threads=None, device="auto",
                 verbose=False)
 
 
@@ -197,8 +198,8 @@ def _modules():
     class LipMono(nn.Module):
         """f(x) = g(x) + lam * sum_{j monotone} x_j with g lam-Lipschitz w.r.t. the l1
         norm of the input, so |dg/dx_j| <= lam and df/dx_j >= 0 (Nolte et al. 2023).
-        The bound is enforced by rescaling each layer to an operator norm of at most
-        lam^(1/L): first layer l1 -> l-inf (largest |w|), hidden layers l-inf -> l-inf
+        The bound is enforced by rescaling each of the L+1 linear maps to an operator
+        norm of at most lam^(1/(L+1)): first layer l1 -> l-inf (largest |w|), hidden layers l-inf -> l-inf
         (largest row sum of |w|), output l-inf -> R (sum of |w|); MaxMin is 1-Lipschitz
         in l-inf. The product of the norms bounds the Lipschitz constant."""
 
@@ -237,10 +238,12 @@ def _modules():
 def oriented_inputs(X, s, center=0.5):
     """z_j = s_j (x_j - center) for restricted, x_j - center for free columns; NaN -> 0
     (the median rank). Returns (Z float32, mono bool)."""
-    X = np.asarray(X, np.float64)
     s = np.asarray(s).astype(int)
-    Z = np.where(s != 0, s, 1) * (X - center)
-    return np.nan_to_num(Z, nan=0.0).astype(np.float32), s != 0
+    Z = np.array(X, np.float32, copy=True)              # float32 in place: the WRDS panel is large
+    Z -= np.float32(center)
+    Z *= np.where(s != 0, s, 1).astype(np.float32)
+    np.nan_to_num(Z, copy=False, nan=0.0)
+    return Z, s != 0
 
 
 def build(key, p, mono, cfg=None):
@@ -310,7 +313,8 @@ def train(key, Ztr, ytr, ttr, mono, cfg=None, seed=0, floor=None):
                 zb = Z[idx].clone().requires_grad_(True)
                 out = model(zb)
                 g = torch.autograd.grad(out.sum(), zb, create_graph=True)[0][:, monoidx]
-                loss = ((out - Y[idx]) ** 2).mean() + cfg["pen"] * (torch.relu(-g) ** 2).mean()
+                pred = out if Fl is None else torch.maximum(out, Fl[idx])
+                loss = ((pred - Y[idx]) ** 2).mean() + cfg["pen"] * (torch.relu(-g) ** 2).mean()
             else:
                 loss = ((predict_rows(idx) - Y[idx]) ** 2).mean()
             if cfg["l1"]:
@@ -319,9 +323,12 @@ def train(key, Ztr, ytr, ttr, mono, cfg=None, seed=0, floor=None):
             loss.backward()
             opt.step()
         model.eval()
-        with torch.no_grad():
-            vt = torch.as_tensor(vi, device=dev)
-            v = float(((predict_rows(vt) - Y[vt]) ** 2).mean())
+        with torch.no_grad():                           # in chunks: additive nets build n x p x h tensors
+            sse = 0.0
+            for c0 in range(0, len(vi), cfg["val_chunk"]):
+                vt = torch.as_tensor(vi[c0:c0 + cfg["val_chunk"]], device=dev)
+                sse += float(((predict_rows(vt) - Y[vt]) ** 2).sum())
+            v = sse / len(vi)
         hist.append(v)
         if v < best - 1e-7:
             best, best_state, bad = v, copy.deepcopy(model.state_dict()), 0
@@ -335,7 +342,7 @@ def train(key, Ztr, ytr, ttr, mono, cfg=None, seed=0, floor=None):
     return model.cpu(), ym, ysd, dict(val_mse=hist, best_epoch=int(np.argmin(hist)) + 1)
 
 
-def predict(model, ym, ysd, Z, floor=None, batch=65536):
+def predict(model, ym, ysd, Z, floor=None, batch=16384):
     torch = _torch()
     out = []
     with torch.no_grad():
@@ -420,8 +427,8 @@ def fit_predict_nn(Xtr, ytr, ttr, Xte, s, themes, keys=None, cfg=None, log=None)
     out, info = {}, {"timing": {}, "best_epochs": {}, "models": {}}
     for key in keys:
         if key == "NT theme-dir":
-            Xc_tr = np.where(np.isnan(Xtr), 0.5, Xtr)
-            Xc_te = np.where(np.isnan(Xte), 0.5, Xte)
+            Xc_tr = np.where(np.isnan(Xtr), np.float32(0.5), Xtr).astype(np.float32, copy=False)
+            Xc_te = np.where(np.isnan(Xte), np.float32(0.5), Xte).astype(np.float32, copy=False)
             Ttr, tmono, _ = RS.theme_coordinates(Xc_tr, s, themes)
             Tte, _, _ = RS.theme_coordinates(Xc_te, s, themes)
             A_tr, A_te, m = np.nan_to_num(Ttr).astype(np.float32), np.nan_to_num(Tte).astype(np.float32), tmono == 1

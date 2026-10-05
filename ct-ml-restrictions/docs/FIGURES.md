@@ -133,4 +133,18 @@ cannot express the hedge (vertical bands); the theme-directional NT can.
 
 ![NN value pair slices](../outputs/figures/10_nn_value_pair_slices.png)
 
-<!-- NN-RESULT-FIGURES -->
+**Monte Carlo with networks (experiment 8).** Each network rung minus the free network
+N0, on the same panels as the tree Monte Carlo (blue = better).
+
+![NN Monte Carlo](../outputs/figures/08_nn_delta_heatmap.png)
+
+**Networks against their tree analogues** on the same panels (blue = network better).
+
+![NN vs trees](../outputs/figures/08_nn_vs_tree_heatmap.png)
+
+**Networks on the 153 JKP factors (experiment 9)**: pooled out-of-sample R² against
+each factor's historical average, 1975–2024, with CT2 after training ("+ct2") or inside
+the loss ("ct2loss").
+
+![NN factors](../outputs/figures/09_factor_nn_r2.png)
+<!-- NN-EW-FIGURE -->

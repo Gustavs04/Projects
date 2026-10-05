@@ -203,7 +203,34 @@ non-negative weights (no weights stuck at zero); ReLU, −ReLU(−x) and hard-ta
 mixed in every constrained layer (Lemma N2); the networks see the same panels, seeds
 and early-stopping split as the trees.
 
-Results: <!-- NN-LOG-RESULTS -->
+Results (details in `docs/NEURAL_NETS.md` §7):
+
+* Experiment 8: the network ladder reproduces the tree ladder on the same 108 panels
+  (same-sign gains in 97/100/100/100/79% of cells for N3/N2/NB/P-cov/NT against
+  R5/R4/B/P-cov/T; cell-level correlation 0.90–0.94). Hard networks are exactly
+  monotone (largest wrong-way step 3e-8 of the prediction s.d.); the free network's
+  forecast falls along a restricted characteristic for 33% of audited stocks, the soft
+  penalty only lowers this to 21%. Networks beat their tree analogues on these smooth
+  truths; the free network is at best level with ridge except under `interact`.
+* Experiment 9: unrestricted networks are unstable (free N0: R²_OS +2.09% in
+  1975–1999, −3.99% in 2000–2024, −2.07% overall). CT2 after training: N0 0.62%, N3
+  1.13% (highest of all models; CW t 3.9). CT2 inside the loss: N0 0.66%, N3 0.76% (worse
+  than the projection, DM t 1.8). Post-publication CT2 gains significant for N3, N3L and
+  NS (DM t −2.7, −3.2, −3.4). Timed portfolios below the HA portfolio (SR 0.87–1.21 vs
+  1.59).
+* Reviewed after the runs (adversarial code review): the validation pass would run out of
+  memory on the WRDS panel for the additive networks (now chunked); inputs were copied
+  to float64 (now float32 in place); NS ignored the CT2 floor in its loss (fixed; it was
+  never called with a floor); `run --nn` reused the tree-only checkpoints (now its own
+  tag and a rung check); experiment 9's `--weighting` mixed EW forecasts with VW files
+  (now keyed by weighting); two parallel Monte Carlo processes could overwrite each
+  other's summary tables (summaries now built from every cached cell; writes atomic).
+  None of these affected the reported numbers, which were recomputed from the caches
+  after the fixes.
+* **The paper's reference list was empty** in the previous build: the `.bib` parser in
+  `paper/build.py` expected every entry to end with `}` on its own line, but every entry
+  ends inline, so it matched nothing. Replaced by a brace-matching parser;
+  `tests/test_paper_build.py` checks that every entry parses.
 
 ## 10. Repository fixes after the first review
 

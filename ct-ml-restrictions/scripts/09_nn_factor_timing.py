@@ -16,7 +16,7 @@ CT2 two ways:  "+ct2"      post-hoc truncation max(f, 0)  (a projection: Prop. 1
                (constrained least squares; not a projection of the free fit)
 
 Run:  python scripts/09_nn_factor_timing.py [--procs 4] [--seeds 3]
-Per-year forecasts are cached in outputs/cache/factor_nn/.
+Per-year forecasts are cached in outputs/cache/factor_nn[_ew]_s<seeds>/.
 """
 from __future__ import annotations
 
@@ -35,7 +35,6 @@ from ctml.config import CACHE, FIG, TAB, ensure_dirs
 
 warnings.filterwarnings("ignore")
 OOS_START, OOS_END = "1975-01-31", "2024-12-31"
-CDIR = CACHE / "factor_nn"
 NETS = {"NN free": ("N0 mlp", False), "NN mono": ("N3 mono", False), "NN add+mono": ("N2 nam-mono", False),
         "NN lip-mono": ("N3L lip-mono", False), "NN soft": ("NS soft", False),
         "NN free ct2loss": ("N0 mlp", True), "NN mono ct2loss": ("N3 mono", True)}
@@ -49,11 +48,11 @@ def _init(weighting):
 
 
 def one_year(args):
-    yr, seeds = args
+    yr, seeds, cdir = args
     import torch
     torch.set_num_threads(1)
     from ctml.models import neural as NN
-    f = CDIR / f"{yr}.parquet"
+    f = cdir / f"{yr}.parquet"
     if f.exists():
         return pd.read_parquet(f)
     t0 = time.time()
@@ -92,32 +91,36 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--seeds", type=int, default=3)
-    ap.add_argument("--weighting", default="vw_cap")
+    ap.add_argument("--weighting", default="vw_cap", choices=["vw_cap", "ew", "vw"])
     a = ap.parse_args()
-    CDIR.mkdir(parents=True, exist_ok=True)
+    sfx = "" if a.weighting == "vw_cap" else f"_{a.weighting}"      # as experiment 4
+    cdir = CACHE / f"factor_nn{sfx}_s{a.seeds}"                       # cache keyed by weighting and seeds
+    cdir.mkdir(parents=True, exist_ok=True)
     years = list(range(int(OOS_START[:4]), int(OOS_END[:4]) + 1))
     with mp.get_context("fork").Pool(a.procs, initializer=_init, initargs=(a.weighting,)) as pool:
-        parts = pool.map(one_year, [(y, a.seeds) for y in years[::-1]], chunksize=1)
+        parts = pool.map(one_year, [(y, a.seeds, cdir) for y in years[::-1]], chunksize=1)
     NNP = pd.concat(parts)
-    oos = pd.read_parquet(CACHE / "factor_oos.parquet")                  # experiment 4's forecasts
+    oos = pd.read_parquet(CACHE / f"factor_oos{sfx}.parquet")            # experiment 4's forecasts
     oos = oos.merge(NNP, on=["date", "factor"], how="left", validate="1:1")
     assert oos[list(NETS)].notna().all().all(), "missing network forecasts"
     for k in NETS:
         oos[k] = oos["ha_t"] + oos["sig"] * oos[k]                       # back to return units
-        if not k.endswith("ct2loss"):
+        if k.endswith("ct2loss"):              # max(net, -ha/sig) in d units is 0 up to rounding here
+            oos[k] = np.maximum(oos[k], 0.0)
+        else:
             oos[k + " +ct2"] = np.maximum(oos[k], 0.0)
     nn_models = [k for k in NETS] + [k + " +ct2" for k in NETS if not k.endswith("ct2loss")]
     ref = ["zero", "TS-CT ct1+ct2", "OLS", "OLS +ct2", "sign-LS", "LGB free", "LGB free +ct2", "LGB mono",
            "LGB mono +ct2", "LGB add+mono", "XGB free", "XGB mono"]
     models = ref + nn_models
     EV = pd.concat([FT.evaluate_forecasts(d, models, lab) for lab, d in FT.subsamples(oos)])
-    EV.to_csv(TAB / "factor_nn_forecasts.csv", index=False)
+    EV.to_csv(TAB / f"factor_nn_forecasts{sfx}.csv", index=False)
     pairs = [(k, k + " +ct2") for k in NETS if not k.endswith("ct2loss")]
     pairs += [("NN free +ct2", "NN free ct2loss"), ("NN mono +ct2", "NN mono ct2loss"),
               ("NN free", "NN mono"), ("NN free", "NN add+mono"), ("NN free", "NN lip-mono"), ("NN free", "NN soft"),
               ("LGB free", "NN free"), ("LGB mono", "NN mono")]
     DM = FT.dm_ct2(oos, pairs)
-    DM.to_csv(TAB / "factor_nn_dm_tests.csv", index=False)
+    DM.to_csv(TAB / f"factor_nn_dm_tests{sfx}.csv", index=False)
     PR = pd.DataFrame({m: port(oos, m) for m in ["HA", "LGB free +ct2", "LGB mono +ct2", "NN free", "NN free +ct2",
                                                   "NN mono +ct2", "NN add+mono +ct2", "NN free ct2loss",
                                                   "NN mono ct2loss"]})
@@ -126,9 +129,9 @@ def main():
         dsr, t = E.sharpe_diff(PR[c].to_numpy(), PR["HA"].to_numpy()) if c != "HA" else (np.nan, np.nan)
         PS.append(dict(portfolio=c, SR=E.sharpe(PR[c]), dSR_vs_HA=dsr, t=t))
     PS = pd.DataFrame(PS)
-    PS.to_csv(TAB / "factor_nn_portfolios.csv", index=False)
+    PS.to_csv(TAB / f"factor_nn_portfolios{sfx}.csv", index=False)
     ep = NNP[[c for c in NNP if c.endswith("_epochs")]].mean()
-    ep.to_csv(TAB / "factor_nn_epochs.csv")
+    ep.to_csv(TAB / f"factor_nn_epochs{sfx}.csv")
     with pd.option_context("display.width", 220):
         print(EV[EV["sample"] == "1975-2024"].set_index("model").round(4).to_string())
         print(DM.pivot_table(index=["model", "restricted"], columns="sample", values="DM_t").round(2).to_string())
@@ -150,7 +153,7 @@ def main():
     for i, v in enumerate(vals):
         ax.text(v + (0.02 if v >= 0 else -0.02), len(show) - 1 - i, f"{v:.2f}", va="center",
                 ha="left" if v >= 0 else "right", fontsize=7, color=P.INK2)
-    P.save(fig, FIG / "09_factor_nn_r2.png")
+    P.save(fig, FIG / f"09_factor_nn_r2{sfx}.png")
 
 
 if __name__ == "__main__":
