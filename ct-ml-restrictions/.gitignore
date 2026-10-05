@@ -1,0 +1,13 @@
+data/raw/
+data/interim/
+data/wrds/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+*.egg-info/
+outputs/cache/
+outputs/wrds_smoke_data/
+outputs/wrds/
+outputs/logs/*.out
+outputs/logs/simulation_nn.log
+outputs/logs/wrds_smoke_nn.log
