@@ -122,3 +122,14 @@ Nonlinear versions at stock level: random-feature SDF (Didisheim et al.), multil
 6. Eleven world factors without a citation count as published in 2023, with the paper that introduced them.
 7. The data audit found that D1 codes the Frazzini-Pedersen beta with a positive sign although the paper claims the
    opposite. The official file is left as it is in the main test; the flipped version is a robustness check.
+
+*Change after the first run (24 December 2026). This one is a correction and is reported as such.*
+
+8. **Covariance matrix.** The first run treated the sample covariance matrix as if it were the true one. Its output showed
+   that this was wrong before looking at any comparison: portfolios built for 10% volatility realised 55% (D1), because
+   with up to 206 predictors and 240 months the smallest sample eigenvalues are far too small. The empirical-Bayes step then
+   mistakes noise in those directions for huge Sharpe ratios and hardly shrinks, so R and A were practically
+   Markowitz portfolios and could not differ (Sharpe difference 0.001). All estimators now use the nonlinear shrinkage
+   covariance of Ledoit and Wolf (2020), which estimates exactly the quantity needed, the out-of-sample variance of
+   each eigenvector portfolio. The change was chosen in a simulation with known truth (scripts/04_simulation.py), not on
+   the out-of-sample results. The first run is kept in outputs/tables/first_run and reported.

@@ -44,6 +44,7 @@ def test_theory_portfolio_by_hand():
     assert len(w) == 120
     x = (w / w.std(ddof=0)).sum(axis=1)
     r = (F.loc["2000", cols] / w.std(ddof=0)).sum(axis=1) / x.std(ddof=0) * B.VOL
+    a = B.run(F, doc, window=120, start=1995, methods=["T", "R"], cov="sample")
     assert np.allclose(a["ret"].loc["2000", "T"], r)
 
 

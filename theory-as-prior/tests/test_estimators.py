@@ -99,3 +99,16 @@ def test_bootstrap_and_hac_size():
 
 def test_holm():
     assert np.allclose(I.holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+
+
+def test_nonlinear_shrinkage_recovers_out_of_sample_variance():
+    """Eigenvalues must be close to q'Sigma q, which sample eigenvalues miss badly when N/T is large."""
+    r = np.random.default_rng(0); N, T = 150, 240
+    B = r.normal(size=(N, 4)) * 0.5
+    Sig = B @ B.T + np.diag(r.uniform(.3, 1, N))
+    F = r.multivariate_normal(np.zeros(N), Sig, T)
+    S = np.cov(F.T); d, Q = np.linalg.eigh(S)
+    true = np.einsum("ij,ik,kj->j", Q, Sig, Q)
+    dn = np.einsum("ij,ik,kj->j", Q, E.nonlinear_shrinkage(F), Q)
+    err = lambda a: np.mean(np.abs(np.log(a) - np.log(true)))
+    assert err(dn) < 0.15 and err(d) > 0.5

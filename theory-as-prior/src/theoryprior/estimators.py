@@ -24,6 +24,34 @@ def moments(F: np.ndarray):
     return mu, X.T @ X / len(F)
 
 
+def nonlinear_shrinkage(F):
+    """Analytical nonlinear shrinkage of the covariance matrix (Ledoit and Wolf 2020, Annals of Statistics), N < T.
+
+    Keeps the sample eigenvectors q_j and replaces each sample eigenvalue by an estimate of q_j' Sigma q_j, the variance
+    that the portfolio q_j really has out of sample. That is also the variance needed in the likelihood of q_j' mu."""
+    F = np.asarray(F, float)
+    T, p = F.shape
+    X = F - F.mean(0)
+    n = T - 1
+    assert p < n, "needs fewer predictors than months"
+    lam, Q = np.linalg.eigh(X.T @ X / n)
+    lam = np.maximum(lam, 1e-12)
+    h = n ** (-1 / 3)
+    Lm = np.tile(lam[:, None], (1, p))
+    H = h * Lm.T
+    x = (Lm - Lm.T) / H
+    r5 = np.sqrt(5)
+    f = 3 / 4 / r5 * np.mean(np.maximum(1 - x ** 2 / 5, 0) / H, 1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        Hf = -3 / 10 / np.pi * x + 3 / 4 / r5 / np.pi * (1 - x ** 2 / 5) * np.log(np.abs((r5 - x) / (r5 + x)))
+    edge = np.isclose(np.abs(x), r5)
+    Hf[edge] = -3 / 10 / np.pi * x[edge]
+    Hf = np.mean(Hf / H, 1)
+    c = p / n
+    d = lam / ((np.pi * c * lam * f) ** 2 + (1 - c - np.pi * c * lam * Hf) ** 2)
+    return (Q * d) @ Q.T
+
+
 def _eig(S):
     d, Q = np.linalg.eigh(S)
     keep = d > TOL * max(d.max(), 1e-300)
