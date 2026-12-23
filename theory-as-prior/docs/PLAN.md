@@ -133,3 +133,9 @@ Nonlinear versions at stock level: random-feature SDF (Didisheim et al.), multil
    covariance of Ledoit and Wolf (2020), which estimates exactly the quantity needed, the out-of-sample variance of
    each eigenvector portfolio. The change was chosen in a simulation with known truth (scripts/04_simulation.py), not on
    the out-of-sample results. The first run is kept in outputs/tables/first_run and reported.
+9. **Covariance matrix, second correction.** The analytical Ledoit-Wolf formula worked in the simulation and on D1 but
+   broke on D3: portfolios built for 10% volatility realised 96%, because the formula cut the largest eigenvalue from 52
+   to 7 (its kernel estimate is unstable when a few eigenvalues are far away from the rest). Eigenvalues are now replaced
+   by their cross-validated variances (Abadir, Distaso and Zikes 2014; Bartz 2016): the same idea, estimated directly.
+   Criterion for the change: realised against planned volatility, not Sharpe ratios. The second run is kept in
+   outputs/tables/second_run.

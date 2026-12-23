@@ -101,14 +101,22 @@ def test_holm():
     assert np.allclose(I.holm([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
 
 
-def test_nonlinear_shrinkage_recovers_out_of_sample_variance():
-    """Eigenvalues must be close to q'Sigma q, which sample eigenvalues miss badly when N/T is large."""
-    r = np.random.default_rng(0); N, T = 150, 240
-    B = r.normal(size=(N, 4)) * 0.5
-    Sig = B @ B.T + np.diag(r.uniform(.3, 1, N))
-    F = r.multivariate_normal(np.zeros(N), Sig, T)
-    S = np.cov(F.T); d, Q = np.linalg.eigh(S)
-    true = np.einsum("ij,ik,kj->j", Q, Sig, Q)
-    dn = np.einsum("ij,ik,kj->j", Q, E.nonlinear_shrinkage(F), Q)
-    err = lambda a: np.mean(np.abs(np.log(a) - np.log(true)))
-    assert err(dn) < 0.15 and err(d) > 0.5
+def test_cv_covariance_recovers_out_of_sample_variance():
+    """Eigenvalues must be close to q'Sigma q, which sample eigenvalues miss badly when N/T is large. With one or two very
+    large eigenvalues the analytical formula can fail (this happened with the world factors), cross-validation must not."""
+    r = np.random.default_rng(0); T = 240
+    for N, spike in [(150, 0.5), (200, 0.5), (140, 3.0)]:
+        B = r.normal(size=(N, 4)) * 0.4
+        B[:, 0] += spike
+        Sig = B @ B.T + np.diag(r.uniform(.3, 1, N))
+        F = r.multivariate_normal(np.zeros(N), Sig, T)
+        S = np.cov(F.T); d, Q = np.linalg.eigh(S)
+        true = np.einsum("ij,ik,kj->j", Q, Sig, Q)
+        dn = np.einsum("ij,ik,kj->j", Q, E.cv_covariance(F), Q)
+        err = lambda a: np.mean(np.abs(np.log(a) - np.log(true)))
+        assert err(dn) < 0.2 and err(d) > 0.5
+        assert abs(np.log(dn[-1] / true[-1])) < 0.25
+
+
+def test_isotonic():
+    assert np.allclose(E._isotonic([1, 3, 2, 4]), [1, 2.5, 2.5, 4])

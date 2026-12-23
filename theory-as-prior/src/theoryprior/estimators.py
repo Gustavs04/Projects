@@ -24,11 +24,42 @@ def moments(F: np.ndarray):
     return mu, X.T @ X / len(F)
 
 
+def _isotonic(y):
+    """Least-squares nondecreasing fit (pool adjacent violators)."""
+    v, n = [], []
+    for x in y:
+        v.append(float(x)); n.append(1)
+        while len(v) > 1 and v[-2] > v[-1]:
+            a, b = n[-2], n[-1]
+            v[-2:] = [(a * v[-2] + b * v[-1]) / (a + b)]; n[-2:] = [a + b]
+    return np.repeat(v, n)
+
+
+def cv_covariance(F, folds=10):
+    """Covariance with cross-validated eigenvalues (Abadir, Distaso and Zikes 2014; Bartz 2016).
+
+    Each sample eigenvalue is replaced by the variance that the corresponding eigenvector portfolio had in months that were
+    not used to compute it (contiguous folds). That is the variance to expect out of sample, and it is also the variance
+    needed in the likelihood of q_j' mu. Works for N > T and with very large leading eigenvalues."""
+    F = np.asarray(F, float)
+    T, N = F.shape
+    d = np.zeros(N)
+    for te in np.array_split(np.arange(T), folds):
+        tr = np.ones(T, bool); tr[te] = False
+        m = F[tr].mean(0)
+        _, Q = np.linalg.eigh(np.cov(F[tr].T, bias=True))
+        d += (((F[te] - m) @ Q) ** 2).sum(0) / T
+    X = F - F.mean(0)
+    _, Q = np.linalg.eigh(X.T @ X / T)
+    return (Q * np.maximum(_isotonic(d), 1e-10)) @ Q.T
+
+
 def nonlinear_shrinkage(F):
     """Analytical nonlinear shrinkage of the covariance matrix (Ledoit and Wolf 2020, Annals of Statistics), N < T.
 
     Keeps the sample eigenvectors q_j and replaces each sample eigenvalue by an estimate of q_j' Sigma q_j, the variance
-    that the portfolio q_j really has out of sample. That is also the variance needed in the likelihood of q_j' mu."""
+    that the portfolio q_j really has out of sample. Kept for comparison only: with a few very large eigenvalues, as in
+    the world factors, the kernel estimate of the Hilbert transform is unstable and the leading eigenvalue can collapse."""
     F = np.asarray(F, float)
     T, p = F.shape
     X = F - F.mean(0)

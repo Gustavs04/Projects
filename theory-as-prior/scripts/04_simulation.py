@@ -20,7 +20,7 @@ P, doc = D.load_cz()
 W = P.loc["2003-01":"2022-12"]
 W = W.loc[:, W.notna().all()]
 rng = np.random.default_rng(1)
-FULL = E.nonlinear_shrinkage((W / W.std()).to_numpy())
+FULL = E.cv_covariance((W / W.std()).to_numpy())
 MAXSR = 3.0                                         # annual Sharpe ratio of the true tangency portfolio
 
 
@@ -47,16 +47,16 @@ for T, N, al in grid:
         C = np.linalg.cholesky(S)
         X = S @ w + rng.normal(size=(T, N)) @ C.T
         sc = X.std(0)
-        for cov in ("sample", "nls"):
+        for cov in ("sample", "nls", "cv"):
             ww, H, *_ = B.weights(X / sc, None, METH, cov=cov)
             for m, v in ww.items():
                 h = v / sc
                 rows.append((T, N, al, cov, m, np.sqrt(12) * (h @ S @ w) / np.sqrt(h @ S @ h)))
         if r < reps // 4:
-            ww, *_ = B.weights(X / sc, None, ["R", "A"], tuning="cv", cov="nls")
+            ww, *_ = B.weights(X / sc, None, ["R", "A"], tuning="cv")
             for m, v in ww.items():
                 h = v / sc
-                rows.append((T, N, al, "cv", m, np.sqrt(12) * (h @ S @ w) / np.sqrt(h @ S @ h)))
+                rows.append((T, N, al, "cv + CV penalty", m, np.sqrt(12) * (h @ S @ w) / np.sqrt(h @ S @ h)))
     print(T, N, al, flush=True)
 R = pd.DataFrame(rows, columns=["T", "N", "align", "cov", "model", "sharpe"])
 R.to_parquet(OUT / "simulation_raw.parquet")

@@ -32,11 +32,13 @@ def decay_ratio(F, doc, y, min_post=36, min_n=5):
     return float(np.clip(sum(a) / sum(b), 0, 1))
 
 
-def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov="nls"):
+def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov="cv"):
     """Weights on unit-volatility factors for every requested estimator. X is the T x N window, already scaled.
-    cov: "nls" nonlinear shrinkage (default), "sample", or "kns"."""
+    cov: "cv" cross-validated eigenvalues (default), "sample", "nls" (Ledoit-Wolf 2020) or "kns"."""
     T, N = X.shape
     mu, S = E.moments(X)
+    if cov == "cv":
+        S = E.cv_covariance(X)
     if cov == "nls":
         S = E.nonlinear_shrinkage(X)
     if cov == "kns":                      # Wishart shrinkage used by Kozak, Nagel and Santosh
@@ -82,7 +84,7 @@ def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov
 
 
 def run(F, doc, window=240, start=1990, end=None, methods=MAIN, universe="published", tuning="eb", every=12,
-        group_col="group", mkt=None, cov="nls", min_n=5, keep_moments=False, exclude=()):
+        group_col="group", mkt=None, cov="cv", min_n=5, keep_moments=False, exclude=()):
     """Returns dict(ret, info, weights). F: monthly returns in percent, long the published side; doc indexed by name."""
     F = F.drop(columns=list(exclude))
     end = F.index.year.max() if end is None else end
