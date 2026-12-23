@@ -24,12 +24,18 @@ if "--wrds" in sys.argv:
 part = sys.argv[1]
 TAB = "jkp" if WRDS else None
 PRE = "wrds_stock" if WRDS else "stock"
+YEARS = None                                                 # --years 2009-2013 runs a part; parts are joined by 07b_stock_summary.py
+if "--years" in sys.argv:
+    i = sys.argv.index("--years"); YEARS = [int(v) for v in sys.argv[i + 1].split("-")]; del sys.argv[i:i + 2]
 panel, names, cut = K.load_jkp_panel(WRDS) if WRDS else K.load_panel()
 dates = pd.DatetimeIndex([m["date"] for m in panel])
 Kc = len(names)
 print(len(panel), "months", dates[0].date(), dates[-1].date(), Kc, "characteristics; returns above 100% cut:", cut, flush=True)
 FX = K.managed(panel, lambda X: X)                              # characteristic portfolios, T x 93
 starts = [i for i, d in enumerate(dates) if d.month == 1 and d.year >= (1990 if WRDS else 2009)]
+
+if YEARS:
+    starts = [p for p in starts if YEARS[0] <= dates[p].year <= YEARS[1]]
 
 
 def theory(p, w, flip=None):
@@ -106,14 +112,15 @@ if part in ("mlp", "transformer"):
                 t0 = time.time()
                 net, c, h = N.train(make, D, mode=m, seed=s, **kw)
                 with torch.no_grad():
-                    x = (c * N.port(O[3], O[1], O[2]) + N.port(net(O[0], O[2]), O[1], O[2])).numpy()
+                    x = (c * N.port(O[3], O[1], O[2]) + N.port(net(O[0], O[2]), O[1], O[2])).cpu().numpy()
                     vi = slice(w - kw["val"], w)
-                    xv = (c * N.port(D[3][vi], D[1][vi], D[2][vi]) + N.port(net(D[0][vi], D[2][vi]), D[1][vi], D[2][vi])).numpy()
+                    xv = (c * N.port(D[3][vi], D[1][vi], D[2][vi]) + N.port(net(D[0][vi], D[2][vi]), D[1][vi], D[2][vi])).cpu().numpy()
                 ret[m][s] += list(x)
                 log.append(dict(year=dates[p].year, mode=m, seed=s, sec=time.time() - t0, val_sd=xv.std(), **h))
         print(dates[p].year, pd.DataFrame(log).query(f"year=={dates[p].year}").groupby("mode")[["val_loss", "stopped", "sec"]].mean().round(2).to_dict("index"), flush=True)
-    R = pd.DataFrame({(m, s): v for m, q in ret.items() for s, v in q.items()}, index=dates[starts[0]:])
-    R.to_pickle(OUT / f"{PRE}_{part}_returns.pkl"); pd.DataFrame(log).to_csv(OUT / f"{PRE}_{part}_log.csv", index=False)
+    R = pd.DataFrame({(m, s): v for m, q in ret.items() for s, v in q.items()}, index=dates[starts[0]:min(starts[-1] + 12, len(panel))])
+    tag = f"_{YEARS[0]}" if YEARS else ""
+    R.to_pickle(OUT / f"{PRE}_{part}_returns{tag}.pkl"); pd.DataFrame(log).to_csv(OUT / f"{PRE}_{part}_log{tag}.csv", index=False)
     ens = R.T.groupby(level=0).mean().T
     print({m: round(I.sharpe(ens[m]), 2) for m in ens}, {m: [round(I.sharpe(R[(m, s)]), 2) for s in range(seeds)] for m in ens})
 
@@ -130,7 +137,7 @@ if part == "trees":
     def boost(X, y, val, mono=None):
         q = dict(par)
         if mono is not None:
-            q.update(monotone_constraints=[int(v) for v in mono], monotone_constraints_method="advanced")
+            q.update(monotone_constraints=[int(v) for v in mono], monotone_constraints_method="basic")
         tr, va = lgb.Dataset(X[~val], y[~val]), lgb.Dataset(X[val], y[val])
         b = lgb.train(q, tr, 500, valid_sets=[va], callbacks=[lgb.early_stopping(30, verbose=False)])
         return b, max(b.best_iteration, 1)

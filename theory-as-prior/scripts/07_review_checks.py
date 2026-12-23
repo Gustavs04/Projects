@@ -101,3 +101,17 @@ for run in ("first_run", "second_run", "."):
         rows.append(dict(run={"first_run": "sample covariance", "second_run": "analytical shrinkage", ".": "cross-validated"}[run], data=k,
                          **{m: np.sqrt(12) * x[m].std() for m in ("T", "M", "M+", "R", "R+", "A")}))
 X = pd.DataFrame(rows); X.to_csv(OUT / "calibration.csv", index=False); print(X.round(1).to_string(), flush=True)
+
+# ---------------------------------------------------------------- 5. do predictors earn less right after publication than later?
+rows = []
+for y in range(1990, 2026):
+    w = P.loc[f"{y - 20}-01":f"{y - 1}-12"]
+    ok = w.notna().all() & (doc["Year"] < y)
+    for c in ok[ok].index:
+        rows.append((y, y - doc.loc[c, "Year"], np.sqrt(12) * (P.loc[str(y), c] / w[c].std(ddof=0)).mean(), np.sqrt(12) * w[c].mean() / w[c].std(ddof=0)))
+X = pd.DataFrame(rows, columns=["year", "age", "next year", "window"])
+X["years since publication"] = pd.cut(X["age"], [0, 5, 10, 15, 60], labels=["1-5", "6-10", "11-15", "over 15"])
+G = X.groupby("years since publication", observed=True)[["next year", "window"]].mean(); G["n"] = X.groupby("years since publication", observed=True).size()
+G.to_csv(OUT / "age_since_publication.csv"); print(G.round(2).to_string())
+a, b = X[X.age <= 5].groupby("year")["next year"].mean(), X[X.age > 10].groupby("year")["next year"].mean()
+d = (a - b).dropna(); print("same year, up to 5 against over 10 years: %.3f, t = %.2f" % (d.mean(), d.mean() / d.std() * np.sqrt(len(d))))

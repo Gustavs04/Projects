@@ -157,3 +157,13 @@ def test_equicorrelation_signs():
     w = np.linalg.solve(S, mu)
     assert np.allclose(w * (1 - rho), mu - rho * N / (1 + rho * (N - 1)) * mu.mean())
     assert (mu > 0).all() and 0.4 < (w < 0).mean() < 0.65
+
+
+def test_cv_covariance_does_not_depend_on_column_order():
+    """With fewer months than predictors the zero-eigenvalue directions have no natural basis; the estimate must not depend
+    on the arbitrary basis that the eigenvalue routine returns."""
+    r = np.random.default_rng(0)
+    for T, N in [(40, 70), (60, 60), (240, 200)]:
+        F = r.normal(size=(T, N)) @ (np.eye(N) + 0.3 * r.normal(size=(N, N)) / np.sqrt(N)); p = r.permutation(N)
+        a, b = E.cv_covariance(F)[np.ix_(p, p)], E.cv_covariance(F[:, p])
+        assert np.allclose(a, b, atol=1e-8 * np.trace(a))

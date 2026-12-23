@@ -1,7 +1,0 @@
-truth,model,rmse_vs_truth,min_slope
-concave (saturating) truth,|W| + ReLU only (convex),0.5219454013832934,0.014601171016693115
-concave (saturating) truth,|W| + mixed units (N3),0.04885415244155241,0.0028731822967529297
-concave (saturating) truth,free network (N0),0.12286018625489842,0.005422055721282959
-S-shaped truth,|W| + ReLU only (convex),0.26082456633358936,0.0
-S-shaped truth,|W| + mixed units (N3),0.041614672075930274,0.0017822980880737305
-S-shaped truth,free network (N0),0.04545221327824857,0.0029534101486206055

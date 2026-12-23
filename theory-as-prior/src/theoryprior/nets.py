@@ -14,6 +14,8 @@ import numpy as np
 import torch
 from torch import nn
 
+DEV = "cuda" if torch.cuda.is_available() else "cpu"
+
 
 class MLP(nn.Module):
     """Gu, Kelly and Xiu (2020) type network; every stock is scored on its own."""
@@ -74,7 +76,7 @@ def pad(months, score, lev):
         n = len(m["r"])
         X[t, :n], r[t, :n], M[t, :n] = m["X"], m["r"] * lev, True
         s[t, :n] = score(m["X"]) / lev
-    return [torch.from_numpy(a) for a in (X, r, M, s)]
+    return [torch.from_numpy(a).to(DEV) for a in (X, r, M, s)]
 
 
 def port(w, r, M):
@@ -95,21 +97,21 @@ def train(make, data, val, mode, seed=0, lr=3e-3, wd=1e-3, epochs=150, patience=
     with torch.no_grad():
         z = port(s, r, M)
         c0 = max(float(z[:tr].mean() / (z[:tr] ** 2).mean()), 0.0)
-    net = make()
+    net = make().to(DEV)
     if mode == "anchored":
         nn.init.zeros_(net.out.weight); nn.init.zeros_(net.out.bias)
-    c = nn.Parameter(torch.tensor(c0)) if mode == "anchored" else torch.tensor(0.0)
+    c = nn.Parameter(torch.tensor(c0, device=DEV)) if mode == "anchored" else torch.tensor(0.0, device=DEV)
     g = torch.Generator().manual_seed(seed)
     def draw(idx):
         if sub is None or sub >= X.shape[1]:
             return X[idx], r[idx], M[idx], s[idx]
-        j = torch.randperm(X.shape[1], generator=g)[:sub]
+        j = torch.randperm(X.shape[1], generator=g)[:sub].to(DEV)
         return X[idx][:, j], r[idx][:, j], M[idx][:, j], s[idx][:, j]
 
     if mode == "pretrained":
         opt = torch.optim.AdamW(net.parameters(), lr=lr, weight_decay=wd)
         for _ in range(pre_epochs):
-            for b in torch.randperm(tr, generator=g).split(batch):
+            for b in torch.randperm(tr, generator=g).to(DEV).split(batch):
                 A, _, m, th = draw(b)
                 e = (net(A, m) - c0 * th)[m] / (c0 * th[m].std() + 1e-8)
                 opt.zero_grad(); (e ** 2).mean().backward(); opt.step()
@@ -120,7 +122,7 @@ def train(make, data, val, mode, seed=0, lr=3e-3, wd=1e-3, epochs=150, patience=
 
     par = [dict(params=net.parameters(), weight_decay=wd)] + ([dict(params=[c], weight_decay=0.0)] if mode == "anchored" else [])
     opt = torch.optim.AdamW(par, lr=lr)
-    vi = torch.arange(tr, T)
+    vi = torch.arange(tr, T, device=DEV)
 
     def evaluate():
         net.eval()
@@ -132,7 +134,7 @@ def train(make, data, val, mode, seed=0, lr=3e-3, wd=1e-3, epochs=150, patience=
     if mode == "free":                    # an untrained network is not a candidate
         best = np.inf
     for e in range(epochs):
-        for b in torch.randperm(tr, generator=g).split(batch):
+        for b in torch.randperm(tr, generator=g).to(DEV).split(batch):
             opt.zero_grad(); l = loss(b); l.backward()
             nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()

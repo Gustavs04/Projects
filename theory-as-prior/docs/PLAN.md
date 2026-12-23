@@ -117,8 +117,8 @@ Nonlinear versions at stock level: random-feature SDF (Didisheim et al.), multil
    pre-publication part of each mean.
 4. A-H groups: the three explanations of Chen, Lopez-Lira and Zimmermann on D1, the thirteen themes on D3. D2 has no
    groups, so A-H is not run there.
-5. D2 also uses the real-time universe. Publication years are those of the papers behind each characteristic; 33 of the
-   34 that can be matched to D1's documentation carry the same year.
+5. D2 also uses the real-time universe. Publication years are those of the papers behind each characteristic; 34 of the
+   35 that can be matched to D1's documentation carry the same year.
 6. Eleven world factors without a citation count as published in 2023, with the paper that introduced them.
 7. The data audit found that D1 codes the Frazzini-Pedersen beta with a positive sign although the paper claims the
    opposite. The official file is left as it is in the main test; the flipped version is a robustness check.
@@ -149,3 +149,9 @@ They are labelled exploratory in the report.*
     information. Test: replace the published sign by the sign of the average return *before* the window.
 12. The strength of the no near-arbitrage prior (the exponent that ties means to covariances) is varied and estimated.
 13. The sign constraint is repeated with random signs, to separate economics from regularisation.
+14. **Small correction found in the final check.** With fewer months than predictors the covariance estimate depended on the
+    arbitrary basis of the directions with zero sample variance (differences in the second decimal of some Sharpe ratios for
+    windows of 36 to 84 months). These directions now share one variance, with a test. The main test (240 months) is not affected.
+    All short-window tables and the simulation were run again.
+15. Sign constraint in boosted trees: the first run used LightGBM's "advanced" method, which the first phase found to be inexact.
+    The reported run uses "basic".

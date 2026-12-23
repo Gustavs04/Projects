@@ -12,7 +12,7 @@ import pandas as pd
 from theoryprior import backtest as B, data as D, estimators as E, inference as I
 
 OUT = ROOT / "outputs" / "tables"
-parts = sys.argv[1:] or ["windows", "placebo", "signs", "number", "robust"]
+parts = sys.argv[1:] or ["windows", "placebo", "short", "origin", "eta", "signs", "number", "robust"]
 P, doc = D.load_cz()
 K, kmkt = D.load_kns()
 L, meta = D.load_jkp_world()
@@ -62,7 +62,7 @@ if "placebo" in parts:                    # the anchor with random signs, 1,000 
     print(X.round(3).to_string(), flush=True)
 
 if "signs" in parts:                      # the constraint with random signs: is it economics or just regularisation?
-    rows = []
+    rows, raw = [], {}
     rng = np.random.default_rng(0)
     for k, (F, d) in SETS.items():
         for cov in ("sample", "cv"):
@@ -82,10 +82,11 @@ if "signs" in parts:                      # the constraint with random signs: is
                 for m in res:
                     res[m].append(I.sharpe(np.concatenate(out[m])))
             for m, f in (("M+", "M"), ("R+", "R")):
-                v = np.array(res[m])
+                v = np.array(res[m]); raw[f"{k}_{cov}_{m}"] = v
                 rows.append(dict(data=k, cov=cov, free=f, sr_free=I.sharpe(r["ret"][f]), sr_true_signs=I.sharpe(r["ret"][m]),
                                  sr_random_mean=v.mean(), sr_random_sd=v.std(), share_random_above_free=(v > I.sharpe(r["ret"][f])).mean()))
             print(k, cov, flush=True)
+    pd.DataFrame(raw).to_csv(OUT / "random_sign_constraint_draws.csv", index=False)
     X = pd.DataFrame(rows); X.to_csv(OUT / "random_sign_constraint.csv", index=False)
     print(X.round(2).to_string(), flush=True)
 

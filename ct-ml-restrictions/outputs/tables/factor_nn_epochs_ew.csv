@@ -1,8 +1,0 @@
-,0
-NN free_epochs,7.469963945103513
-NN mono_epochs,27.96369795301233
-NN add+mono_epochs,5.9061700395440795
-NN lip-mono_epochs,60.99659804605723
-NN soft_epochs,9.106260176785298
-NN free ct2loss_epochs,9.00191905094208
-NN mono ct2loss_epochs,26.432382530821126

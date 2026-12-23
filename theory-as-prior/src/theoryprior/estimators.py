@@ -35,6 +35,15 @@ def _isotonic(y):
     return np.repeat(v, n)
 
 
+def _pool_null(v, lam):
+    """Directions with a zero sample eigenvalue (more predictors than months) have no natural basis: give them one common
+    variance, so that the estimate does not depend on the basis the eigenvalue routine happens to return."""
+    null = lam < 1e-10 * lam.max()
+    if null.sum() > 1:
+        v = v.copy(); v[null] = v[null].mean()
+    return v
+
+
 def cv_covariance(F, folds=10):
     """Covariance with cross-validated eigenvalues (Abadir, Distaso and Zikes 2014; Bartz 2016).
 
@@ -47,10 +56,11 @@ def cv_covariance(F, folds=10):
     for te in np.array_split(np.arange(T), folds):
         tr = np.ones(T, bool); tr[te] = False
         m = F[tr].mean(0)
-        _, Q = np.linalg.eigh(np.cov(F[tr].T, bias=True))
-        d += (((F[te] - m) @ Q) ** 2).sum(0) / T
+        lam, Q = np.linalg.eigh(np.cov(F[tr].T, bias=True))
+        d += _pool_null((((F[te] - m) @ Q) ** 2).sum(0), lam) / T
     X = F - F.mean(0)
-    _, Q = np.linalg.eigh(X.T @ X / T)
+    lam, Q = np.linalg.eigh(X.T @ X / T)
+    d = _pool_null(d, lam)
     return (Q * np.maximum(_isotonic(d), 1e-10)) @ Q.T
 
 
