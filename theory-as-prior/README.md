@@ -12,7 +12,7 @@ should it enter: as a constraint, as a prior, or as a starting model that the ma
 | Theory as a prior, 3 to 5 years of data | adds 0.13 to 0.17 to the Sharpe ratio of ridge, random-sign priors do not |
 | When to expect a gain | when the "unlearned share" is large. It is computed from the estimation window alone |
 | Why | the published sign is a summary of older returns, so it is not news to a machine that has the data |
-| Bigger models | random features, boosted trees, a neural network and a transformer do not change the answer |
+| Bigger models | random features, boosted trees and a neural network do not change the answer. A transformer gains 0.26 from theory (t = 2.4), but not after correcting for the number of models tried |
 
 ![signs](outputs/figures/1_sign_constraint_or_shrinkage.png)
 ![windows](outputs/figures/2_value_of_theory_by_window.png)

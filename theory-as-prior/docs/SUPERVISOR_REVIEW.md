@@ -34,6 +34,8 @@ help as a constraint; the data cannot decide it.
 
 **"Short windows with more predictors than months?"** The final check found that the covariance estimate then depended on an arbitrary choice inside the eigenvalue routine. *Fixed*, with a test. Numbers moved in the second decimal.
 
+**"The transformer gains from theory with t = 2.4. Why not celebrate?"** It is one of eight model comparisons (corrected p = 0.14), on 123 months of a biased panel, with three random starts per model. It fits the story, which is a reason to be more careful. The WRDS run decides.
+
 ## Data
 
 **"Why trust a GitHub copy?"** Because it can be checked: names, signs, in-sample t-statistics and the fall after publication match the official documentation and the literature. It must still be replaced by the official file before submission.
