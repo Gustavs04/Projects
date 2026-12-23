@@ -1,0 +1,234 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage[skip=6pt plus 2pt]{parskip}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=1pt,topsep=1pt,parsep=2pt}
+\newcommand{\A}{\textsc{Prior}}
+\title{What does economic theory add to a machine\\that learns from returns?}
+\author{Gustavs Donins\\[2pt]\small Research report, second phase of the project on economic restrictions in machine learning}
+\date{24 December 2026}
+\begin{document}
+\maketitle
+
+\section*{The answer on one page}
+
+\textbf{Question.} Many published predictors are combined by machine learning into one portfolio. Which economic knowledge improves that portfolio out of sample, and in which form should it enter: as a constraint, as a prior, or as a starting model that the machine corrects?
+
+\textbf{What came out.}
+\begin{enumerate}
+\item \textbf{Sign restrictions mostly repair bad statistics.} With an ordinary covariance matrix, forcing every weight to have its published sign raises the Sharpe ratio on US data from 1.36 to 3.26. But \emph{random} signs also raise it, to 2.17 on average. Once the covariance matrix is estimated properly, the free portfolio reaches 3.53 and the published signs no longer help (3.40).
+\item \textbf{With twenty years of data, the published direction adds nothing, not even as a prior.} This was the main hypothesis and the data do not support it. The difference is $-0.003$ on US data, with a 95\% interval from $-0.03$ to $0.03$.
+\item \textbf{With three to five years of data it does help.} Averaged over three data sets, the gain over the same model without theory is 0.13 to 0.17. Random signs do not give this gain.
+\item \textbf{There is a formula for when theory can help, and it works.} It uses only the estimation window. Over 21 combinations of data set and window length, its ranking agrees with the ranking of the realised gains (rank correlation 0.89).
+\item \textbf{The reason is simple.} The published sign was found in the same return data. If the machine sees those data, the sign is not new information. Older returns used directly do the job at least as well as the published signs.
+\item \textbf{Prior beats constraint as a form.} A prior that is wrong costs almost nothing, because the data overrule it. A constraint that is wrong keeps costing, and costs more the more data there are.
+\item \textbf{Bigger models do not change this.} In random-feature models, boosted trees and a neural network, adding theory changes little. The one hint of a gain is in the most flexible model, a transformer (0.26, $t=2.4$), but it does not survive a correction for the number of models tried.
+\end{enumerate}
+
+\textbf{What this is worth.} It is a mostly negative answer with an explanation, a formula that says when the answer turns positive, and a warning: a test of economic restrictions that uses a poor covariance matrix will find that economics helps, even when the ``economics'' is a coin toss.
+
+\section{From sign restrictions to a wider question}
+
+Campbell and Thompson (2008) improve a forecast from one weak predictor by forcing its slope to have the sign that theory gives. The first phase of this project carried that idea over to boosted trees and to portfolios of 153 factors. It failed: at stock level the Sharpe ratio fell from 4.25 to 2.59, at factor level from 2.67 to 2.46. The record is kept in \texttt{archive\_sign\_restrictions}.
+
+The failure leaves the interesting question open. A sign is only one kind of economic knowledge, and a hard constraint is only one way to use it. Francke and van de Minne (2024) combine the two worlds differently. For property prices they first fit an economic model and let the machine learn only what that model misses. The combination beats both the pure machine and the pure model. Chen, Cheng, Liu and Tang (2026) first train a network on data simulated from an option pricing model and then fine-tune it on real prices. This report asks whether such ideas work for stock returns, and separates two things that the first phase mixed up: \emph{what} the economics says and \emph{how} it is imposed.
+
+\section{The model}
+
+Predictor $i$ gives a long-short return, signed so that a positive mean is what the paper claims, and scaled to unit volatility. With means $\mu$ and covariance matrix $\Sigma$, the portfolio with the highest Sharpe ratio is $w=\Sigma^{-1}\mu$. The \emph{theory portfolio} $w_0=(1,\dots,1)'$ holds every published predictor on its published side with equal risk. The prior says that the best portfolio is some amount of theory plus something unknown
+\begin{align*}
+w=c\,w_0+u,\qquad u\sim N(0,\sigma^2I),\qquad \hat\mu\mid w\sim N\left(\Sigma w,\tfrac1T\Sigma\right)
+\end{align*}
+The best estimate after seeing the data is
+\begin{align*}
+\hat w=\underbrace{c\,w_0}_{\text{theory}}+\underbrace{(\Sigma+\gamma I)^{-1}}_{\text{careful learning}}\;\;\underbrace{(\hat\mu-c\,\Sigma w_0)}_{\text{unexplained by theory}},\qquad \gamma=\frac{1}{T\sigma^2}
+\end{align*}
+
+\textbf{In words.} Take the average returns. Subtract what the theory portfolio already explains. Let the machine learn from the rest, but carefully. Add theory back. The two numbers $c$ (how much to trust theory) and $\sigma$ (how far to move away from it) are estimated from the past only. With $c=0$ the model is that of Kozak, Nagel and Santosh (2020), called \emph{ridge} here.
+
+\textbf{Three literatures, one estimator.} The iteration of Francke and van de Minne converges to exactly this formula (with second moments in place of the covariance matrix). Training a network on theory first and fine-tuning it with early stopping gives the same formula with a slightly different shrinkage curve. The proofs are in \texttt{docs/THEORY.md} and each is checked numerically. So ``theory first, machine second'', ``theory as a prior'' and ``pre-training on theory'' are one idea in three languages.
+
+\textbf{When does theory help?} For any true $w$, the expected gain over ridge is
+\begin{align*}
+\text{gain}=\tfrac12\left[w'Qw-(w-c\,w_0)'Q(w-c\,w_0)\right],\qquad Q=\gamma^2\,\Sigma\,(\Sigma+\gamma I)^{-2}
+\end{align*}
+The matrix $Q$ measures what the data have \emph{not} taught the machine yet. It shrinks like $1/T^2$. Theory therefore matters early and fades quickly. The share of the theory portfolio that is still unlearned is
+\begin{align*}
+\varphi=\frac{w_0'Qw_0}{w_0'\Sigma w_0}
+\end{align*}
+and can be computed before a single out-of-sample return is seen.
+
+\textbf{Why a sign constraint is not the theory.} Theory says that a predictor earns a positive premium, $\mu_i>0$. The constraint says that its weight is positive, $w_i>0$. With many predictors that are equally correlated, a weight is positive only if the premium is \emph{above average}. So even if every published sign is right, about half of the best weights are negative: a weak predictor is a useful hedge for a strong one. The constraint forbids those hedges.
+
+\section{Data and design}
+
+\begin{table}[ht]
+\centering\small
+\caption{Data}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Name & Source and size & Out of sample & Predictors in use\\
+\midrule
+US predictors & Chen and Zimmermann (2022), 212 & 1990--2025 & 12 to 206\\
+50 anomalies & Kozak, Nagel and Santosh (2020), 50 & 1990--2017 & 8 to 50\\
+World factors & Jensen, Kelly and Pedersen (2023), 153 & 1990--2025 & 10 to 153\\
+Stock panel & Coqueret and Guida (2020), 1{,}207 stocks & 2009--2019 & 93 characteristics\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Real time.} Every January a predictor may be used only if its paper was published before that year. Everything is estimated on the past 240 months and held for twelve. A test replaces all returns after a date by random numbers and confirms that nothing before that date changes.
+
+\textbf{Fixed in advance.} The question, the data, the main hypothesis (theory prior against ridge), the window and the tests were written down and committed before the first estimate. Everything that changed later is listed with its reason in \texttt{docs/PLAN.md}. The two important changes are in the next section.
+
+\textbf{Tests.} Differences of Sharpe ratios are tested with the method of Ledoit and Wolf (2008), with a block bootstrap as a check. All results are before trading costs unless stated.
+
+\section{Results}
+
+\subsection{First lesson: repair the statistics before testing the economics}
+
+The first run treated the sample covariance matrix as if it were true. With up to 206 predictors and 240 months it is far from true. Portfolios planned for 10\% volatility realised 55\%. The likelihood then mistook noise for huge Sharpe ratios, trusted the data completely, and theory had no chance to matter. A textbook formula for a better covariance matrix fixed this on US data and broke on the world factors (96\% realised volatility). The final version replaces each variance by the variance that the same portfolio had in months not used to build it. Realised volatility is now 10\% to 13\% for the learned portfolios. Both corrections were chosen on planned against realised volatility and on simulations, not on Sharpe ratios. The earlier runs are kept in the output folder.
+
+\subsection{Sign restrictions: economics or shrinkage?}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{figures/1_sign_constraint_or_shrinkage.png}
+\caption{The published signs help when the covariance matrix is bad, and so do random signs. Out-of-sample Sharpe ratios, ridge model, 240-month window. A random draw gives each predictor a sign by coin toss and imposes it as a constraint for the whole sample.}
+\end{figure}
+
+This is the clearest result of the project. With the raw covariance matrix, 99 of 100 sets of random signs beat the unconstrained US portfolio. Random signs contain no economics, so their gain is pure statistics: a constraint keeps weights small when the machine is about to blow up. Jagannathan and Ma (2003) made this point for short-sale constraints. After the repair the published signs are still much better than random ones (3.40 against 2.50), so they do carry information. But the free portfolio has learned that information by itself.
+
+\textbf{Costs.} The constrained portfolio also looks better after costs, because it uses less leverage: 7.7 dollars of long-short positions per dollar of capital against 11.1. A free portfolio with the same limit on leverage and no signs does equally well on US data at every cost level (1.85 against 1.85 at 20 basis points a month), and on the other two data sets the difference is not significant. The advantage is leverage, not economics. The first phase found the same on other data.
+
+\subsection{Main test: the published direction as a prior}
+
+\begin{table}[ht]
+\centering\small
+\caption{Annual out-of-sample Sharpe ratios, 240-month window, before costs}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & US predictors & 50 anomalies & World factors\\
+\midrule
+Theory only: equal risk in every published predictor & 1.37 & 0.43 & 0.77\\
+Markowitz with repaired covariance matrix & 3.50 & 0.31 & 1.85\\
+Ridge: no near-arbitrage & 3.53 & 0.29 & 1.86\\
+Ridge with published signs as constraint & 3.40 & 0.52 & 1.78\\
+\textbf{Ridge with theory as prior} & \textbf{3.53} & \textbf{0.29} & \textbf{1.85}\\
+\quad with one theory portfolio per explanation or theme & 3.53 & & 1.84\\
+\quad with premia cut after publication & 3.36 & & \\
+\midrule
+Prior minus ridge & $-0.003$ & $0.006$ & $-0.010$\\
+Standard error & 0.016 & 0.045 & 0.035\\
+$p$-value & 0.86 & 0.90 & 0.78\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The main hypothesis fails on all three data sets, and it fails precisely: on US data a gain above 0.03 can be ruled out. It is not that the model ignores theory. Inside the estimation window it gives theory about half of the credit, and the test of $c=0$ has an average $z$-value of 4 on US data. The two portfolios are the same (correlation 0.998) because the machine finds the published direction without being told. With twenty years of US data, 91\% of the predictors have the published sign in the window, and the unlearned share $\varphi$ is 0.1\%.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{figures/4_main_test_and_robustness.png}
+\caption{The zero result does not depend on the settings. For the world factors the analytical covariance formula is left out because it failed there (section 4.1).}
+\end{figure}
+
+\textbf{Other pieces of economics.}
+\begin{itemize}
+\item \emph{Explanations.} Letting predictors with the same explanation (risk, mispricing, none) or the same theme share information changes nothing.
+\item \emph{Decay after publication.} US premia fall by about half after publication. Building this in makes the portfolio \emph{worse}, by 0.17 ($p=0.006$ after correction for several tests). The correction assumes that a recent discovery will earn less than an old one. In the data, predictors in their first five years after publication earn at least as much per unit of risk as older ones, so the correction moves money the wrong way.
+\item \emph{No near-arbitrage.} Once the covariance matrix is repaired, ridge is not better than Markowitz (0.03, $-0.03$ and 0.01). The data prefer a weaker link between risk and return than Kozak, Nagel and Santosh assume (an exponent of about 1.3 instead of 2), but the choice makes no reliable difference.
+\end{itemize}
+
+\subsection{When theory does help}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{figures/2_value_of_theory_by_window.png}
+\caption{Left: gain from the theory prior by length of the estimation window. Right: the unlearned share $\varphi$, computed without out-of-sample returns.}
+\end{figure}
+
+With windows of 36, 48 and 60 months the theory prior beats ridge by 0.13, 0.16 and 0.17 on average ($p=0.04$, 0.002 and below 0.001). From 84 months on the gain is no longer significant and from 120 months it is zero. Anchors with random signs are the placebo: at 60 months the published signs beat 100\%, 99\% and 97\% of the random ones, at 240 months 15\%, 73\% and 8\%.
+
+The formula sees this coming. The unlearned share is largest for the 50 anomalies with short windows, where it is above 49\%, and that is where the gain is largest. The rank correlation between $\varphi$ and the gain over all 21 cells is 0.89.
+
+Two limits. Against the best model without theory, Markowitz with the repaired covariance matrix, the gain at 60 months is 0.14 and just misses significance ($p=0.06$). And short windows are not the best choice in the US, where 240 months give 3.53 and 60 months at most 2.8. The theory prior is an insurance for situations with little data, not a way to beat a long history.
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{figures/3_simulation_prior_against_constraint.png}
+\caption{Simulation with known truth, 60 predictors, 60 repetitions. Half of the best squared Sharpe ratio comes from the theory portfolio when all signs are right.}
+\end{figure}
+
+The simulation shows why the form matters. Both forms help when data are scarce and signs are right. When a quarter of the signs is wrong, the prior still does no harm, while the constraint costs more and more as data arrive, because it never lets the data correct it.
+
+\subsection{Where the information in a published sign comes from}
+
+If the published sign is only a summary of older returns, then older returns should replace it. For short windows I used three anchors that have access to the past before the window: the published sign, the sign of the average return before the window, and the size of that average return. The size of old average returns beats ridge with $t$-values from 2.2 to 3.5 at 36 and 60 months on all three data sets. It has a higher Sharpe ratio than the published sign in all six cases. The sign of old returns is about as good as the published sign on US data, worse on the 50 anomalies and better on the world factors. The published direction is useful information, but it is information \emph{about data}, and the data themselves are better.
+
+\subsection{Larger machine learning models at stock level}
+
+\begin{figure}[ht]
+\centering\includegraphics[width=\textwidth]{figures/5_stock_level_models.png}
+\caption{Stock-level models on the public panel, 120-month window, January 2009 to March 2019. Left: more random features than months still helps. Right: theory added in three ways. The levels must not be read as attainable profits, because the panel suffers from survivorship bias.}
+\end{figure}
+
+Here the machine starts from 93 characteristics of about 1{,}200 stocks and may use any nonlinear pattern. Theory enters in three ways: as a constraint (trees), as a starting model whose errors the machine learns, and as a first teacher (pre-training). The models are explained in simple words in \texttt{docs/METHODS\_EXPLAINED.md}.
+
+\textbf{Larger is better, theory or not.} With 10 random features the Sharpe ratio is 0.65, with 10{,}000 features and only 120 months of data it is 1.35. This is the ``virtue of complexity'' of Kelly, Malamud and Zhou (2024). Adding the theory prior changes it by 0.02 to 0.07 on average, with average $t$-values below 1.5.
+
+\textbf{Theory was a poor guide here.} The published directions earned nothing on this panel after 2008 ($-0.05$), so this is a test of what a prior does when theory fails. It does no harm: the machine learns to ignore it. In boosted trees the trust in theory falls to zero in most years.
+
+\textbf{One interesting exception.} In the transformer, ``theory first, learn the rest'' raises the Sharpe ratio from 0.83 to 1.09 ($t=2.4$) and pre-training to 1.02 ($t=1.6$). That would fit the idea that theory helps the model with the most left to learn. But it is one of eight comparisons (corrected $p=0.14$), on one short and biased panel, with three random starts. It is a reason to run the WRDS panel, not a result.
+
+\textbf{A caution on the level.} The debiased Sharpe ratio of Barendse and Cheng (2026), which corrects for the estimation error in the forecasts, lowers the boosted trees from 0.88 to 0.74.
+
+\subsection{Check of the published benchmark}
+
+Before using the estimator of Kozak, Nagel and Santosh, I replicated it from the authors' files. The best amount of shrinkage is the same (0.28 against about 0.30). The fit is lower (24\% against about 30\%) and the abnormal return after 2004 is 9.4\% a year against 12.4\% in the paper, about half a standard error apart. The files in the public repository were updated after publication, so exact numbers cannot be expected. The conclusion that shrinkage is essential is reproduced.
+
+\section{What a critical reader should know}
+
+\begin{itemize}
+\item \textbf{The three factor data sets overlap.} All contain US stocks. The correlations between their theory portfolios are 0.67 to 0.87. They are three views, not three independent confirmations.
+\item \textbf{Which results were planned.} The main test, the secondary tests, the windows and the random-sign prior were planned. The finer windows, the random-sign \emph{constraint}, the older-returns test and the strength of no near-arbitrage came later and are exploratory. One planned prediction failed: the gain does not grow with the number of predictors.
+\item \textbf{The covariance matrix was changed twice after seeing output.} The reason and both earlier runs are documented. The main conclusion (prior equals ridge) is the same in all three runs. The conclusion about the sign constraint is \emph{about} this choice.
+\item \textbf{The level of 3.5 is not a trading result.} The US predictors are built from many small stocks with equal weights and without costs, and the portfolio holds 11 dollars of positions per dollar of capital. At 20 basis points a month per dollar of position the Sharpe ratio is 1.35. In the second half of the sample it is 2.8 before costs, against 4.5 in the first half.
+\item \textbf{The choice of predictors is itself economics.} Every model here only sees published predictors. That economists selected them may be their largest contribution, and this design cannot measure it.
+\item \textbf{Data source.} The US return file is a public copy of the official release. It passed the checks in \texttt{docs/DATA.md}, but the official file should replace it before anything is submitted.
+\item \textbf{Stock level.} The public panel covers one decade, mostly large firms, and has survivorship bias. The same code is ready for the WRDS panel and has only been tested on made-up files so far.
+\end{itemize}
+
+\section{What could become the thesis}
+
+The contribution would be a test that separates economics from regularisation, and a rule for when economics can help at all:
+\begin{enumerate}
+\item the random-sign placebo for economic restrictions, which any paper on restrictions could use
+\item the unlearned share $\varphi$, which says before the test whether theory still has something to add
+\item the evidence that published signs are compressed old data
+\end{enumerate}
+
+The most useful next steps are, in this order: run the prepared notebook on the WRDS panel; replace the US file by the official one; test settings with truly little data, such as emerging markets or newly published predictors, where the formula predicts a gain; and use a theory that is \emph{not} estimated from returns, such as the option pricing model of Chen et al., because the explanation above says that only outside information can help a machine that already has the data.
+
+\section*{References}
+\begin{list}{}{\setlength{\leftmargin}{1.2em}\setlength{\itemindent}{-1.2em}\setlength{\itemsep}{0pt}\setlength{\parsep}{0pt}}\footnotesize
+\item Barendse, S., Cheng, M. (2026). Sharpe ratio inference after machine learning. arXiv 2611.29747.
+\item Campbell, J. Y., Thompson, S. B. (2008). Predicting excess stock returns out of sample: can anything beat the historical average? \emph{Review of Financial Studies} 21(4), 1509--1531.
+\item Chen, A. Y., Zimmermann, T. (2022). Open source cross-sectional asset pricing. \emph{Critical Finance Review} 11(2), 207--264.
+\item Chen, H., Cheng, Y., Liu, Y., Tang, K. (2026). Teaching economics to the machines. NBER working paper 34713.
+\item Coqueret, G., Guida, T. (2020). \emph{Machine Learning for Factor Investing: R Version}. Chapman and Hall/CRC.
+\item Francke, M., van de Minne, A. (2024). Combining machine learning and econometrics: application to commercial real estate prices. \emph{Real Estate Economics} 52(5), 1308--1339.
+\item Jagannathan, R., Ma, T. (2003). Risk reduction in large portfolios: why imposing the wrong constraints helps. \emph{Journal of Finance} 58(4), 1651--1683.
+\item Jensen, T. I., Kelly, B., Pedersen, L. H. (2023). Is there a replication crisis in finance? \emph{Journal of Finance} 78(5), 2465--2518.
+\item Kelly, B., Malamud, S., Zhou, K. (2024). The virtue of complexity in return prediction. \emph{Journal of Finance} 79(1), 459--503.
+\item Kozak, S., Nagel, S., Santosh, S. (2020). Shrinking the cross-section. \emph{Journal of Financial Economics} 135(2), 271--292.
+\item Ledoit, O., Wolf, M. (2008). Robust performance hypothesis testing with the Sharpe ratio. \emph{Journal of Empirical Finance} 15(5), 850--859.
+\end{list}
+\end{document}

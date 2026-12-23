@@ -11,4 +11,4 @@
 <h3 align="left">Projects:</h3>
 
 - [capitol-alpha](capitol-alpha/) - government-flow quant screen & signal lab (Congress trading, lobbying, federal contracts, WallStreetBets) built on Quiver Quantitative data, with a full research report.
-- [ct-ml-restrictions](ct-ml-restrictions/) - Campbell–Thompson economic sign restrictions in multivariate machine-learning return forecasts (LightGBM/XGBoost and neural networks) on the JKP data: theory (restrictions as projections), Monte Carlo, JKP factor evidence, WRDS stock-level pipeline with a Colab notebook, a figure gallery and a working-paper draft.
+- [theory-as-prior](theory-as-prior/) - What economic theory adds to machine-learned portfolios of stock return predictors: theory as a constraint, as a prior and as a starting model. Real-time tests on US and world data, random-sign placebos, simulations, neural and transformer pricing models. Includes the record of the earlier sign-restriction study.

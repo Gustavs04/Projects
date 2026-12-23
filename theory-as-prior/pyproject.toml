@@ -1,0 +1,16 @@
+[project]
+name = "theoryprior"
+version = "0.1.0"
+description = "Economic theory as a prior for machine-learned portfolios"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "pandas", "pyarrow", "matplotlib", "scikit-learn"]
+[project.optional-dependencies]
+ml = ["torch", "lightgbm", "pyreadr"]
+dev = ["pytest"]
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools.packages.find]
+where = ["src"]
+[tool.pytest.ini_options]
+pythonpath = ["src"]

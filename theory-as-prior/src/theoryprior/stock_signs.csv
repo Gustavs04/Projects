@@ -1,0 +1,31 @@
+char,sign,year,source
+Mkt_Cap_3M_Usd,-1,1981,Banz
+Mkt_Cap_6M_Usd,-1,1981,Banz
+Mkt_Cap_12M_Usd,-1,1981,Banz
+Pb,-1,1980,Stattman
+Pe,-1,1977,Basu
+Div_Yld,1,1979,Litzenberger and Ramaswamy
+Mom_5M_Usd,1,1993,Jegadeesh and Titman
+Mom_11M_Usd,1,1993,Jegadeesh and Titman
+Mom_Sharp_5M_Usd,1,1993,Jegadeesh and Titman
+Mom_Sharp_11M_Usd,1,1993,Jegadeesh and Titman
+Fcf_Yld,1,1994,"Lakonishok, Shleifer and Vishny"
+Roe,1,1996,Haugen and Baker
+Share_Turn_3M,-1,1998,"Datar, Naik and Radcliffe"
+Share_Turn_6M,-1,1998,"Datar, Naik and Radcliffe"
+Share_Turn_12M,-1,1998,"Datar, Naik and Radcliffe"
+Advt_3M_Usd,-1,1998,"Brennan, Chordia and Subrahmanyam"
+Advt_6M_Usd,-1,1998,"Brennan, Chordia and Subrahmanyam"
+Advt_12M_Usd,-1,1998,"Brennan, Chordia and Subrahmanyam"
+Capex_Sales,-1,2004,"Titman, Wei and Xie"
+Vol1Y_Usd,-1,2006,"Ang, Hodrick, Xing and Zhang"
+Vol3Y_Usd,-1,2006,"Ang, Hodrick, Xing and Zhang"
+Ebit_Bv,1,2006,Fama and French
+Bb_Yld,1,2007,"Boudoukh, Michaely, Richardson and Roberts"
+Netdebtyield,-1,2007,"Penman, Richardson and Tuna"
+Asset_Turnover,1,2008,Soliman
+Ebit_Noa,1,2008,Soliman
+Roa,1,2010,"Balakrishnan, Bartov and Faurel"
+Ev_Ebitda,-1,2011,Loughran and Wellman
+Ebit_Ta,1,2016,"Ball, Gerakos, Linnainmaa and Nikolaev"
+Ocf_Ta,1,2016,"Ball, Gerakos, Linnainmaa and Nikolaev"
