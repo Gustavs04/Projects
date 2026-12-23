@@ -32,9 +32,39 @@ def load_panel(clip=1.0):
     return out, names, cut
 
 
-def signs(names, before=None):
-    """Vector of published directions (0 where the literature gives none, or not yet)."""
-    s = pd.read_csv(SIGNS).set_index("char")
+def load_jkp_panel(folder, start=1980, end=2025, sizes=("small", "large", "mega"), clip=1.0):
+    """US stock panel of Jensen, Kelly and Pedersen from WRDS, read from yearly files raw_YYYY.parquet with columns eom, id,
+    size_grp, ret_exc_lead1m and the 153 characteristics. Characteristics become within-month ranks in [-.5, .5]; missing
+    values become 0, the median. Nano and micro caps are left out by default."""
+    meta = pd.read_csv(Path(__file__).with_name("jkp_factor_meta.csv"))
+    out, cut, names = [], 0, None
+    for y in range(start, end + 1):
+        f = Path(folder) / f"raw_{y}.parquet"
+        if not f.exists():
+            continue
+        d = pd.read_parquet(f)
+        d["eom"] = pd.to_datetime(d["eom"])
+        names = [c for c in meta["char"] if c in d.columns] if names is None else names
+        d = d[d["ret_exc_lead1m"].notna() & d["size_grp"].isin(sizes)].drop_duplicates(["eom", "id"])
+        for dt, g in d.groupby("eom"):
+            if len(g) < 100:
+                continue
+            X = (g[names].rank(pct=True) - 0.5).fillna(0.0).to_numpy(np.float32)
+            r = g["ret_exc_lead1m"].to_numpy(float)
+            cut += int((r > clip).sum())
+            r = np.minimum(r, clip)
+            out.append(dict(date=dt, X=X, r=r - r.mean(), raw=r, id=g["id"].to_numpy()))
+    return out, names, cut
+
+
+def signs(names, before=None, table=None):
+    """Vector of published directions (0 where the literature gives none, or not yet). table: "jkp" or None."""
+    if table == "jkp":
+        s = pd.read_csv(Path(__file__).with_name("jkp_factor_meta.csv")).rename(columns={"direction": "sign", "pub_year": "year"})
+        s["year"] = s["year"].fillna(2023)
+        s = s.set_index("char")
+    else:
+        s = pd.read_csv(SIGNS).set_index("char")
     if before is not None:
         s = s[s["year"] < before]
     return np.array([s["sign"].get(c, 0) for c in names], float)

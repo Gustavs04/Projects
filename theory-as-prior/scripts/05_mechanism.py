@@ -94,9 +94,9 @@ if "number" in parts:                     # random subsets of the published univ
     rng = np.random.default_rng(0)
     for k in ("D1", "D3"):
         F, d = SETS[k]
-        for n in (10, 20, 40, 80, 120):
+        pool = [c for c in F.columns if d.loc[c, "Year"] < 2012 and F[c].loc["1992":"2011"].notna().all()]
+        for n in [n for n in (10, 20, 40, 80, 120) if n <= len(pool)]:
             for b in range(20):
-                pool = [c for c in F.columns if d.loc[c, "Year"] < 2012 and F[c].loc["1992":"2011"].notna().all()]
                 c = list(rng.choice(pool, n, replace=False))
                 r = B.run(F[c], d.loc[c], window=240, start=2012, methods=CORE)["ret"]
                 rows.append(row(r, data=k, n=n, draw=b))
@@ -111,7 +111,7 @@ if "short" in parts:                      # how the value of theory falls with t
             p, _ = B.placebo(r["store"], B=300, seed=1)
             sr = np.sqrt(12) * p.mean(0) / p.std(0, ddof=1)
             q = row(r["ret"], data=k, window=w)
-            q.update(placebo_mean=sr.mean(), beaten=(sr < q["A"]).mean(), agree=r["info"].agree.mean(), z=r["info"].z_A.mean(),
+            q.update(placebo_mean=sr.mean(), beaten=(sr < q["A"]).mean(), agree=r["info"].agree.mean(), z=r["info"].z_A.mean(), unlearned=r["info"].unlearned.mean(),
                      p_boot=I.bootstrap_pvalue(r["ret"]["A"], r["ret"]["R"], B=1999))
             rows.append(q)
             if w == 60:
@@ -119,7 +119,7 @@ if "short" in parts:                      # how the value of theory falls with t
                 rows.append(q2)
         print(k, flush=True)
     X = pd.DataFrame(rows); X.to_csv(OUT / "short_windows.csv", index=False)
-    print(X[["data", "window", "T", "M", "R", "A", "R+", "A-R", "t(A-R)", "p_boot", "placebo_mean", "beaten", "agree", "z"]].round(3).to_string(), flush=True)
+    print(X[["data", "window", "T", "M", "R", "A", "R+", "A-R", "t(A-R)", "p_boot", "placebo_mean", "beaten", "agree", "z", "unlearned"]].round(3).to_string(), flush=True)
 
 if "origin" in parts:                     # is the published sign more than a summary of older data?
     def old_sign(H, cols, y):

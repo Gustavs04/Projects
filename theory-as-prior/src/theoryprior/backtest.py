@@ -153,6 +153,11 @@ def run(F, doc, window=240, start=1990, end=None, methods=MAIN, universe="publis
                     row[f"{k}_{m}"] = h[k]
         if "A-D" in methods or "R-D" in methods:
             row["decay"] = dcache[y]
+        if "R" in H:                      # share of the theory portfolio's squared Sharpe ratio that ridge has not learned
+            d_, Q_ = np.linalg.eigh(S)
+            a_ = Q_.T @ np.ones(len(cols))
+            g_ = H["R"]["g"]
+            row["unlearned"] = float((d_ * a_ ** 2 * (g_ / (d_ + g_)) ** 2).sum() / (d_ * a_ ** 2).sum())
         # alignment of theory with what the data say (shrunken), in the metric that matters for the gain
         if "R" in w:
             d, Q = np.linalg.eigh(S)

@@ -129,3 +129,31 @@ def test_link_prior():
     w, h = E.link_eb(mu, S, T, 1.0)                      # brute force: mu ~ N(0, s2 S), so w = S^-1 E[mu | data]
     P = h["s2"] * S
     assert np.allclose(w, np.linalg.solve(S, P @ np.linalg.solve(P + S / T, mu)))
+
+
+def test_gain_formula():
+    """Claim 2: expected utility gain of the anchored over the ridge weights at the same penalty equals
+    0.5 [w'Qw - (w - c w0)'Q(w - c w0)] with Q = S g^2 (S + g)^-2, for any fixed true w."""
+    r = np.random.default_rng(5); N, T, g, c = 8, 60, 0.15, 0.05
+    B = r.normal(size=(N, 2)); S = B @ B.T + np.eye(N); s = np.sqrt(np.diag(S)); S = S / np.outer(s, s)
+    w0 = np.ones(N); w = 0.06 * w0 + 0.05 * r.normal(size=N)
+    L = np.linalg.cholesky(S / T); R = 200000
+    mu = S @ w + r.normal(size=(R, N)) @ L.T
+    G = np.linalg.inv(S + g * np.eye(N))
+    a = mu @ G; b = c * w0 + (mu - c * S @ w0) @ G
+    U = lambda v: v @ (S @ w) - 0.5 * np.einsum("ij,jk,ik->i", v, S, v)
+    Q = S @ G @ G * g ** 2
+    e = w - c * w0
+    ref = 0.5 * (w @ Q @ w - e @ Q @ e)
+    d = U(b) - U(a)
+    assert abs(d.mean() - ref) < 4 * d.std() / np.sqrt(R)
+
+
+def test_equicorrelation_signs():
+    """With correlated predictors and all premia positive, about half of the optimal weights are negative when N is large."""
+    r = np.random.default_rng(0); N, rho = 400, 0.3
+    mu = np.abs(r.normal(size=N)) * 0.1 + 0.05
+    S = (1 - rho) * np.eye(N) + rho
+    w = np.linalg.solve(S, mu)
+    assert np.allclose(w * (1 - rho), mu - rho * N / (1 + rho * (N - 1)) * mu.mean())
+    assert (mu > 0).all() and 0.4 < (w < 0).mean() < 0.65
