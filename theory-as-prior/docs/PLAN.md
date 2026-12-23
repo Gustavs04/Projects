@@ -139,3 +139,13 @@ Nonlinear versions at stock level: random-feature SDF (Didisheim et al.), multil
    by their cross-validated variances (Abadir, Distaso and Zikes 2014; Bartz 2016): the same idea, estimated directly.
    Criterion for the change: realised against planned volatility, not Sharpe ratios. The second run is kept in
    outputs/tables/second_run.
+
+*Exploratory additions, written after the main test and the pre-registered window and placebo tests (24 December 2026).
+They are labelled exploratory in the report.*
+
+10. The main test says that direction as a prior adds nothing with 240 months, the window test says that it helps with 60.
+    Added: a finer grid of windows with a placebo at each length.
+11. A possible reason: the published sign was itself estimated on the same returns, so with a long window it is not new
+    information. Test: replace the published sign by the sign of the average return *before* the window.
+12. The strength of the no near-arbitrage prior (the exponent that ties means to covariances) is varied and estimated.
+13. The sign constraint is repeated with random signs, to separate economics from regularisation.

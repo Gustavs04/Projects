@@ -32,7 +32,7 @@ def decay_ratio(F, doc, y, min_post=36, min_n=5):
     return float(np.clip(sum(a) / sum(b), 0, 1))
 
 
-def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov="cv"):
+def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov="cv", extra=None):
     """Weights on unit-volatility factors for every requested estimator. X is the T x N window, already scaled.
     cov: "cv" cross-validated eigenvalues (default), "sample", "nls" (Ledoit-Wolf 2020) or "kns"."""
     T, N = X.shape
@@ -77,6 +77,14 @@ def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov
             W[m], H[m] = E.hierarchical_eb(mu, S, T, Z)
         elif m == "A-D":
             W[m], H[m] = E.anchored_eb(disc, S, T, one)
+        elif m.startswith("eta"):          # "eta0", "eta1", "eta3", or "eta*": strength chosen by marginal likelihood
+            if m == "eta*":
+                c = [E.link_eb(mu, S, T, e) for e in (0, 0.5, 1, 1.5, 2, 2.5, 3)]
+                W[m], H[m] = min(c, key=lambda x: x[1]["nll"])
+            else:
+                W[m], H[m] = E.link_eb(mu, S, T, float(m[3:]))
+        elif m.startswith("anchor:"):      # any other anchor, supplied as a vector
+            W[m], H[m] = E.anchored_eb(mu, S, T, extra[m]) if np.abs(extra[m]).sum() > 0 else (W["R"], H["R"])
         elif m == "R-D":
             h = E.eb_fit(disc, S, T)
             W[m], H[m] = E.ridge(disc, S, h["g"]), h
@@ -84,7 +92,7 @@ def weights(X, names, methods, groups=None, disc=None, tuning="eb", w0=None, cov
 
 
 def run(F, doc, window=240, start=1990, end=None, methods=MAIN, universe="published", tuning="eb", every=12,
-        group_col="group", mkt=None, cov="cv", min_n=5, keep_moments=False, exclude=()):
+        group_col="group", mkt=None, cov="cv", min_n=5, keep_moments=False, exclude=(), anchors=None):
     """Returns dict(ret, info, weights). F: monthly returns in percent, long the published side; doc indexed by name."""
     F = F.drop(columns=list(exclude))
     end = F.index.year.max() if end is None else end
@@ -122,10 +130,13 @@ def run(F, doc, window=240, start=1990, end=None, methods=MAIN, universe="publis
             dl = dcache[y]
             pre = win.index.year.to_numpy()[:, None] <= doc.loc[cols, "Year"].to_numpy()[None, :]
             disc = np.where(pre, dl * X, X).mean(0)
-        w, H, mu, S = weights(X, cols, methods, doc[group_col] if group_col in doc else None, disc, tuning, cov=cov)
+        extra = None
+        if anchors:                       # functions of (data before the window, names, year) -> anchor vector
+            extra = {f"anchor:{k}": f(F.iloc[:p - window][cols], cols, y) for k, f in anchors.items()}
+        w, H, mu, S = weights(X, cols, methods, doc[group_col] if group_col in doc else None, disc, tuning, cov=cov, extra=extra)
         miss = np.isnan(fut).sum()
         fut = np.nan_to_num(fut)
-        row = dict(date=idx[p], n=len(cols), missing=int(miss), mean_corr=float((S.sum() - np.trace(S)) / (len(cols) * (len(cols) - 1))))
+        row = dict(date=idx[p], n=len(cols), missing=int(miss), agree=float((mu > 0).mean()), mean_corr=float((S.sum() - np.trace(S)) / (len(cols) * (len(cols) - 1))))
         for m in methods:
             v = w[m]
             sd = np.sqrt(max(v @ S @ v, 1e-300))
@@ -137,7 +148,7 @@ def run(F, doc, window=240, start=1990, end=None, methods=MAIN, universe="publis
             row[f"neg_{m}"] = float((v < 0).mean())
             prev[m] = h
         for m, h in H.items():
-            for k in ("c", "s2", "z", "trust", "g", "s2a"):
+            for k in ("c", "s2", "z", "trust", "g", "s2a", "eta"):
                 if k in h:
                     row[f"{k}_{m}"] = h[k]
         if "A-D" in methods or "R-D" in methods:

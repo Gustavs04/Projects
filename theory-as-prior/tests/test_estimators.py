@@ -120,3 +120,12 @@ def test_cv_covariance_recovers_out_of_sample_variance():
 
 def test_isotonic():
     assert np.allclose(E._isotonic([1, 3, 2, 4]), [1, 2.5, 2.5, 4])
+
+
+def test_link_prior():
+    F = data(); mu, S = E.moments(F); T, N = F.shape
+    a, _ = E.link_eb(mu, S, T, 2.0); b, _ = E.ridge_eb(mu, S, T)
+    assert np.allclose(a, b, rtol=1e-3)
+    w, h = E.link_eb(mu, S, T, 1.0)                      # brute force: mu ~ N(0, s2 S), so w = S^-1 E[mu | data]
+    P = h["s2"] * S
+    assert np.allclose(w, np.linalg.solve(S, P @ np.linalg.solve(P + S / T, mu)))

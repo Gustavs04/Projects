@@ -157,6 +157,21 @@ def anchored_eb(mu, S, T, w0):
     return w, h
 
 
+def link_eb(mu, S, T, eta):
+    """No near-arbitrage with a free strength: mu ~ N(0, s2 S^eta) (Kozak, Nagel and Santosh, eq. 20).
+    eta = 0: means have nothing to do with covariances; eta = 2: ridge_eb; larger eta: only large common risks are priced."""
+    d, Q = _eig(S)
+    m = Q.T @ mu
+    f = lambda x: 0.5 * float(np.log(d / T + np.exp(x) * d ** eta).sum() + (m * m / (d / T + np.exp(x) * d ** eta)).sum())
+    grid = np.linspace(np.log(1e-9), np.log(1e2), 61)
+    v = [f(x) for x in grid]
+    i = int(np.argmin(v))
+    o = minimize_scalar(f, bounds=(grid[max(i - 1, 0)], grid[min(i + 1, 60)]), method="bounded", options={"xatol": 1e-6})
+    s2 = float(np.exp(o.x))
+    w = Q @ (s2 * d ** (eta - 1) / (d / T + s2 * d ** eta) * m)
+    return w, dict(s2=s2, nll=float(o.fun), eta=eta)
+
+
 # ------------------------------------------------------------------ hierarchical prior
 def hierarchical_eb(mu, S, T, Z):
     """w = c 1 + Z a + u, a_k ~ N(0, s2a), u ~ N(0, s2u). Z is the N x K group indicator matrix.
