@@ -108,4 +108,17 @@ Nonlinear versions at stock level: random-feature SDF (Didisheim et al.), multil
 
 ## 7. Changes after this version
 
-(none yet)
+*Clarifications written before the first out-of-sample run (24 December 2026). They fill gaps, they change nothing above.*
+1. Each January every portfolio is scaled to 10% annual volatility as measured inside the estimation window, so that
+   the comparison is about direction and not about leverage timing.
+2. If a predictor stops being reported during the holding year its return counts as zero.
+3. A-D: the decay ratio is the average post-publication mean over the average in-sample mean of all predictors
+   published before the estimation date (at least 36 months after publication), clipped to [0, 1]. It multiplies the
+   pre-publication part of each mean.
+4. A-H groups: the three explanations of Chen, Lopez-Lira and Zimmermann on D1, the thirteen themes on D3. D2 has no
+   groups, so A-H is not run there.
+5. D2 also uses the real-time universe. Publication years are those of the papers behind each characteristic; 33 of the
+   34 that can be matched to D1's documentation carry the same year.
+6. Eleven world factors without a citation count as published in 2023, with the paper that introduced them.
+7. The data audit found that D1 codes the Frazzini-Pedersen beta with a positive sign although the paper claims the
+   opposite. The official file is left as it is in the main test; the flipped version is a robustness check.
